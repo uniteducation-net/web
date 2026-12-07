@@ -6,8 +6,26 @@ minimumReleaseAgeExclude:
   - ai@7.0.118
 
 overrides:
-  # Security: pick up patched transitive deps (pnpm audit 2026-09-14)
+  # Security: pick up patched transitive deps, pinned to the major each
+  # parent already expects so nothing jumps a breaking version.
+  # pnpm audit 2026-09-14:
   # linkify-it <=5.0.1: quadratic-complexity DoS (via ansi-to-react)
-  # toml <4.2.0: prototype pollution + uncontrolled recursion (via remark-mdx-frontmatter)
   linkify-it: ">=5.0.2"
-  toml: ">=4.2.0"
+  # pnpm audit 2026-12-07:
+  # toml <=5.0.0: prototype pollution + CPU DoS (via remark-mdx-frontmatter)
+  toml: ">=5.0.1"
+  # undici: TLS validation bypass, cache poisoning, DoS (via AI SDK, jsdom)
+  "undici@>=7.0.0 <7.30.1": "^7.30.1"
+  "undici@>=8.0.0 <8.12.2": "^8.12.2"
+  # dompurify <3.5.0: sanitizer bypasses (via mermaid in chat rendering)
+  "dompurify@>=3.0.0 <3.5.0": "^3.5.0"
+  # build/dev tooling (not shipped to the browser or the server bundle)
+  "cross-spawn@>=7.0.0 <7.1.1": "^7.1.1"
+  "brace-expansion@<1.1.21": "^1.1.21"
+  "brace-expansion@>=4.0.0 <5.0.12": "^5.0.12"
+  "minimatch@>=10.0.0 <11.0.8": "^11.0.8"
+  "source-map-js@<1.2.2": "^1.2.2"
+  "fast-uri@>=3.0.0 <3.1.9": "^3.1.9"
+  "ip-address@<10.7.4": "^10.7.4"
+  "postcss-selector-parser@<6.1.5": "^6.1.5"
+  "systeminformation@<5.33.16": "^5.33.16"
