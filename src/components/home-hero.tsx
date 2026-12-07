@@ -62,7 +62,7 @@ const HomeHero = ({ className, dict, lang }: HomeHeroProps) => {
               variant="link"
               className="text-lg underline"
             >
-              <Link href="/get-involved">{dict.getInvolved}</Link>
+              <Link href={`/${lang}/get-involved`}>{dict.getInvolved}</Link>
             </Button>
           </div>
         </div>
