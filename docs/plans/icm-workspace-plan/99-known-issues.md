@@ -61,8 +61,11 @@ browser requests before BotID (`isBotRequest()`, `src/lib/botid.ts`) and
 strips media/file parts from posted history (`sanitizeUIMessages()`), so a
 small request can no longer pull in billed media (06 step 1). The WAF rule
 and the budget cap are dashboard settings that cannot be checked from the
-repo; both remain open follow-ups in #12. The cookie fair-use counter is
-still bypassable; a server-side limit is also listed there.
+repo; both remain open follow-ups in #12. `/api/chat` is not covered by the
+`fu` fair-use cookie at all. Its only in-code limits are per request: at
+most 64 messages, 64,000 characters of serialized history and 400 output
+tokens per reply. Per-IP limiting therefore depends on the WAF rule and the
+budget cap (#12).
 
 ## 🟠 4. Workspace detection by repo name is fragile — **MITIGATED (2026-09-14)**
 
@@ -222,7 +225,8 @@ via `/api/auth/github` (02, "GitHub-initiated callbacks").
 **Scope:** Next.js 16.3.6 → 16.5.0 plus patched transitive dependencies
 (`pnpm audit`: 111 advisories → 1 low), and a code review of the auth flow,
 API routes, agent tools and rendering. Shipped to `main` in commits
-`cd1a921`..`21b4312`. Full write-up: [docs/security.md](../../security.md).
+`cd1a921`, `361dfd0`, `d082511` and `21b4312` (`git log d98cb41..21b4312`).
+Full write-up: [docs/security.md](../../security.md).
 
 **Fixed (shipped):**
 - CSRF backstop: every mutating API route calls `isBotRequest()`
@@ -238,8 +242,8 @@ API routes, agent tools and rendering. Shipped to `main` in commits
   (`isValidAgentWritePath()`), `readFile`/`listFiles` are capped, and tool
   output plus the external ICM reference are framed as reference text, not
   instructions (07, 11)
-- SSRF: provider page fetch is https-only, validates every redirect hop and
-  refuses private/internal resolved addresses (16)
+- SSRF: provider page fetch requires an https starting URL, validates every
+  redirect hop and refuses private/internal resolved addresses (16)
 - Rendering: JSON-LD is serialized with `serializeJsonLd()` (escapes `<`,
   `src/lib/site.ts`); draft posts (`isDraft()`, `src/lib/content.ts`) stay
   off listings, detail pages, the sitemap and `llms-full.txt`
@@ -255,10 +259,11 @@ API routes, agent tools and rendering. Shipped to `main` in commits
 - 🟠 Vercel WAF rate-limit rules for `/api/newsletter`, `/api/agent` and
   `/api/workspace/template-step` (plus `/api/chat`, #3)
 - 🟠 Server-side fair-use limit for the free AI tier: the `fu` cookie resets
-  when cookies are cleared; a real limit needs a store such as Vercel KV
-- 🟠 Fork or pin `ICM_REFERENCE_REPO` (default `RinDig/icm-architect`, a
-  third-party repo read live into agent and Start Here prompts) to an
-  org-owned copy
+  when cookies are cleared; a real limit needs a shared store, e.g. a Redis
+  database from the Vercel Marketplace (such as Upstash Redis)
+- 🟠 Fork the ICM reference repo (default `RinDig/icm-architect`, a
+  third-party repo read live into agent and Start Here prompts) into the
+  project's GitHub organisation and point `ICM_REFERENCE_REPO` at the fork
 - 🟡 Absolute session lifetime: the `session` cookie gets a fresh 30 days on
   every write (e.g. each token refresh), so an active session never expires
 - 🟡 Remaining low KaTeX advisory: the fix needs KaTeX 0.18, which

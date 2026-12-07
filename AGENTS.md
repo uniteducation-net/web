@@ -24,7 +24,7 @@ Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui
 
 Read `docs/security.md` before touching API routes, auth, the AI chat/agent, or outbound fetches. In short:
 
-- Every mutating API route (POST/PUT/PATCH/DELETE) calls `isBotRequest()` (`src/lib/botid.ts`) first and returns 403 — it also blocks cross-site requests.
+- Every mutating API route (POST/PUT/PATCH/DELETE) calls `isBotRequest()` (`src/lib/botid.ts`) and returns 403 before parsing the body — first on anonymous routes, right after the session check on signed-in ones. It also blocks cross-site requests. Add the route to the `protect` list in `src/instrumentation-client.ts` too.
 - Redirect targets from input go through `sanitizeNext()`; JSON-LD through `serializeJsonLd()`; client-sent chat messages through `sanitizeUIMessages()`; agent writes through `isValidAgentWritePath()`.
 - Never `fetch` a user-supplied URL directly — reuse the guarded fetch in `src/lib/fetch-provider.ts` (https only, DNS-checked against internal addresses).
 - A new third-party origin called from the browser must be added to the CSP `connect-src` in `next.config.ts`.

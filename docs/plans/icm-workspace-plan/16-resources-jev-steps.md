@@ -53,9 +53,10 @@ final — categorize, never rewrite.
    path).
    *Update 2026-12-07 (SSRF guard):* provider URLs come from repo content and
    the fetch also runs for anonymous callers (`/api/workspace/template-step`),
-   so `fetchProviderExcerpt()` only fetches `https://` URLs, goes through
-   `fetchUntrustedUrl` from `@ai-sdk/provider-utils` (validates every
-   redirect hop, sends no credentials), and uses an `undici` `Agent` whose
+   so `fetchProviderExcerpt()` only starts from `https://` URLs (redirect
+   hops are re-validated but may be http), goes through `fetchUntrustedUrl`
+   from `@ai-sdk/provider-utils` (validates every redirect hop, sends no
+   credentials), and uses an `undici` `Agent` whose
    `connect.lookup` refuses private, loopback, link-local and metadata
    addresses at connect time (also blocks DNS rebinding). Results are cached
    per URL (1 h for usable results, 1 min for failures) and failures are

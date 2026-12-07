@@ -42,9 +42,12 @@ Token split (important):
      (`lib/session.ts`), here and again before every redirect that uses it.
      It resolves the value with the WHATWG URL parser against a dummy origin
      and falls back to `/workspace` for anything that leaves the origin or
-     normalises to `//` (`/\evil.com`, tab/newline tricks, `/.//evil.com`
-     were open redirects with the old `startsWith("/")` check). Fuzz-tested
-     in `src/lib/session-auth-next.test.ts`.
+     normalises to `//` (`/\evil.com` and tab/newline tricks were open
+     redirects with the old `startsWith("/")` check. Dot segments such as
+     `/.//evil.com` are refused too: they normalise to `//evil.com`, which
+     the first parser-based version returned and its caller then resolved
+     off-origin; fixed in `d082511`). Fuzz-tested in
+     `src/lib/session-auth-next.test.ts`.
 
 3. **`app/api/auth/github/callback/route.ts`** (GET) — finish authorization:
    - Read `code` and `state`; compare `state` to the `oauth_state` cookie; mismatch → 400.

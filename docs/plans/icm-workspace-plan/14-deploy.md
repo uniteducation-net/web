@@ -55,9 +55,14 @@ Prerequisites: 01–13 all verified. Last file.
 - **`serverExternalPackages: ["undici"]`** (`next.config.ts`): the SSRF-guarded
   provider fetch (`src/lib/fetch-provider.ts`, 16) imports `undici` directly.
   Keeping it external makes Vercel trace it from `node_modules` into the
-  function instead of bundling it. Do not remove it: the AI SDK's own runtime
-  `require` of undici cannot be resolved from the server bundle on Vercel,
-  and every provider excerpt would quietly fall back to a plain link.
+  function instead of bundling it; this is the setup that ships to
+  production, so keep it. History: the AI SDK's default guarded fetch loads undici with a
+  runtime `createRequire` that the server bundle could not resolve on
+  Vercel. That is why `fetch-provider.ts` imports undici itself and passes
+  its own guarded fetch, so the SDK's fallback is never reached. If you
+  change this, re-test provider excerpts on a preview deployment: a failure
+  only shows as a `provider fetch failed` warning in the logs and a plain
+  link in the step.
 - **Request guard on every mutating API route:** `isBotRequest()`
   (`src/lib/botid.ts`) first rejects cross-origin browser requests
   (`Sec-Fetch-Site` must be `same-origin` when present; otherwise `Origin`

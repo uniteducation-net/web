@@ -26,7 +26,9 @@ Tiptap 3 · Vercel BotID and Analytics · Vitest · pnpm
 
 ## Getting started
 
-Requires Node.js 20.9 or later. Use pnpm 10.34.9 for anything that writes
+Requires Node.js 22 (22.22.2+) or 24 (24.15+). The app's runtime needs at
+least 20.18.1 (undici), and the test toolchain (vitest 5, jsdom 30) needs
+Node 22. Use pnpm 10.34.9 for anything that writes
 the lockfile (older pnpm rewrites its `libc` markers):
 
 ```sh

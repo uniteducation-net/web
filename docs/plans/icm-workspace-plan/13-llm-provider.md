@@ -23,7 +23,8 @@ ALWAYS uses the gateway (anonymous users have no keys). The workspace agent
    - Also enforce a hard `maxOutputTokens` (e.g. 2000) on the gateway path.
    - *Update 2026-12-07:* the `fu` cookie (`lib/fair-use.ts`) is per browser
      and resets when cookies are cleared, so it is a courtesy limit, not a
-     cost control. A real server-side limit needs a store such as Vercel KV;
+     cost control. A real server-side limit needs a shared store, e.g. a Redis
+     database from the Vercel Marketplace (such as Upstash Redis);
      until then the AI Gateway budget cap (14 step 2) is the only hard stop
      (open follow-up, 99 #12). `/api/agent` also caps request size now (11).
 
