@@ -32,7 +32,7 @@ Route handlers get no built-in Origin check (only Server Actions do), and `req.j
 | AI cost and input size | `HARD_MAX_MESSAGES`, `MAX_INPUT_CHARS` (chat); `MAX_AGENT_MESSAGES`, `MAX_GATEWAY_INPUT_CHARS`, `MAX_OWN_KEY_INPUT_CHARS` (agent); `AGENT_MAX_STEPS`; `GATEWAY_MAX_OUTPUT_TOKENS` | `src/app/api/chat/route.ts`, `src/app/api/agent/route.ts`, `src/lib/agent.ts`, `src/lib/llm.ts` | Chat over the cap gets 400 or 413. Agent over the cap gets a UI stream error that the panel shows inline. Tool rounds are capped per reply, and on the free tier output tokens are capped too. |
 | Free-tier daily limit | `getFairUse()`, `addFairUseTokens()`, `FREE_TIER_DAILY_TOKEN_LIMIT` | `src/lib/fair-use.ts` | Counts tokens in the signed `fu` cookie. This is a courtesy limit, not enforcement (see Open follow-ups). |
 | Background evaluation size | `clipEvaluationText()`, `MAX_EVALUATION_TEXT_CHARS` | `src/lib/evaluation.ts` | `evaluateState()` always runs on the project's AI Gateway key. A text state (profile plus latest reflection) is capped at 16,000 characters, keeping the start and the end, so an oversized `profile.md` cannot inflate the cost. |
-| Agent reads | `readFile` / `listFiles` tools, `MAX_TOOL_FILE_CHARS`, `MAX_TOOL_LIST_FILES` | `src/lib/agent.ts` | Refuses files over the size cap instead of truncating them, so a cut-off copy is never written back. Caps file listings and reports `truncated` and `total`. `readIcmReference` output is not capped: it returns the external repo's file in full (up to GitHub's 1 MB contents limit), while the Start Here excerpt is cut to 3,000 characters. |
+| Agent reads | `readFile` / `listFiles` tools, `MAX_TOOL_FILE_CHARS`, `MAX_TOOL_LIST_FILES` | `src/lib/agent.ts` | Refuses files over the size cap instead of truncating them, so a cut-off copy is never written back. Caps file listings and reports `truncated` and `total`. `readIcmReference` cuts the external repo's file at `MAX_ICM_REFERENCE_CHARS` (30,000 characters) and marks it as truncated; the Start Here excerpt is cut to 3,000 characters. |
 | Agent writes | `isValidAgentWritePath()` | `src/lib/workspace-paths.ts` (used by `writeFile` in `src/lib/agent.ts`) | Applies the `isValidPath()` rules and also refuses any path segment that starts with `.`, which keeps writes out of `.github/`, `.devcontainer/` and similar. |
 | Path traversal | `isValidPath()` | `src/lib/workspace-paths.ts` | Refuses absolute paths, `..`, backslashes, control characters, empty segments and paths over 500 characters. Used by `src/app/api/workspace/file/route.ts`, `src/app/api/workspace/create/route.ts` and agent reads. |
 | Prompt injection | `AGENT_SYSTEM_PROMPT`, ICM reference framing, `START_HERE_SYSTEM_PROMPT` and `generateStartHere()` | `src/lib/agent.ts`, `src/lib/provisioning.ts` | The system prompt says tool output is reference only. External ICM reference text gets a reference-only preamble. The Start Here excerpt is labelled and wrapped in `<<<` / `>>>` delimiters. |
@@ -145,8 +145,14 @@ These were left out of the December hardening on purpose. They need decisions or
   - Why: it is the final backstop if every other limit fails.
   - Action: confirm a hard budget and spend alerts are set on the project (`docs/plans/icm-workspace-plan/14-deploy.md`, step 2).
 - [ ] **Fork or pin `ICM_REFERENCE_REPO`.**
-  - Why: the default, set in `icmReferenceRepoCoords()` in `src/lib/public-github.ts`, is a third-party public repo that is read live. Its text reaches the agent and the Start Here generator. It is framed as reference material, but its owner can change it at any time. `readIcmReference` returns its files uncapped, so the owner also controls that tool's token cost.
+  - Why: the default, set in `icmReferenceRepoCoords()` in `src/lib/public-github.ts`, is a third-party public repo that is read live. Its text reaches the agent and the Start Here generator. It is framed as reference material, but its owner can change it at any time.
   - Action: fork it into the project's GitHub organisation and point `ICM_REFERENCE_REPO` at the fork.
+- [ ] **Turn on GitHub private vulnerability reporting.**
+  - Why: `SECURITY.md` and `security.txt` offer it as the second reporting channel, but it is off on the repo, so outside researchers can only use email for now.
+  - Action: a repo admin enables it under Settings → Code security → Private vulnerability reporting, then checks that the Security tab shows **Report a vulnerability**.
+- [ ] **Renew `security.txt` by 2027-11-01.**
+  - Why: `SECURITY_TXT_EXPIRES` in `src/lib/security-txt.ts` is 2027-12-01, and clients ignore an expired file. `src/lib/security-txt.test.ts` warns 30 days ahead, but nothing runs it on a schedule.
+  - Action: set a new date under a year ahead, re-check the contacts, and run `pnpm test`.
 - [ ] **KaTeX low advisory.**
   - Why: the fix needs KaTeX 0.18, a major jump that `@streamdown/math` does not support yet. Forcing it with an override would risk breaking math rendering in chat.
   - Action: upgrade when `@streamdown/math` supports KaTeX 0.18.2 or later, then re-run the audit.
@@ -168,4 +174,4 @@ These were left out of the December hardening on purpose. They need decisions or
   - `sanitizeNext()` refuses results that normalise to `//`, with a fuzz test
   - agent size caps are split between the free tier and own keys, and an over-cap request now gets a stream error
 - `21b4312`: the home hero "Get involved" link is now locale-prefixed. The unprefixed link caused a prefetch loop through the `/` to `/{lang}` redirect.
-- Public security policy: `SECURITY.md`, `/.well-known/security.txt`, and the size cap on background evaluation text (`clipEvaluationText()`).
+- Public security policy: `SECURITY.md` (reporting channels, scope, safe harbour) and `/.well-known/security.txt`. Also size caps on background evaluation text (`clipEvaluationText()`) and on `readIcmReference` output.

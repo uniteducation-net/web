@@ -267,6 +267,11 @@ Full write-up: [docs/security.md](../../security.md).
   project's GitHub organisation and point `ICM_REFERENCE_REPO` at the fork
 - 🟡 Absolute session lifetime: the `session` cookie gets a fresh 30 days on
   every write (e.g. each token refresh), so an active session never expires
+- 🟠 Turn on GitHub private vulnerability reporting (repo Settings → Code
+  security); `SECURITY.md` and `/.well-known/security.txt` already list it
+  as the second channel after email
+- 🟡 Renew `security.txt` (`SECURITY_TXT_EXPIRES` in
+  `src/lib/security-txt.ts`, 2027-12-01) by 2027-11-01
 - 🟡 Remaining low KaTeX advisory: the fix needs KaTeX 0.18, which
   `@streamdown/math` does not support yet
 - **Affects:** 02, 06, 07, 09, 11, 13, 14, 16

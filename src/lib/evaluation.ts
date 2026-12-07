@@ -112,10 +112,22 @@ export function clipEvaluationText(
   max: number = MAX_EVALUATION_TEXT_CHARS,
 ): string {
   if (text.length <= max) return text;
+  // Cut on code-point boundaries: a lone surrogate half (a split emoji)
+  // could make the gateway reject the request.
+  const isHigh = (i: number) => /[\uD800-\uDBFF]/.test(text[i] ?? "");
+  const isLow = (i: number) => /[\uDC00-\uDFFF]/.test(text[i] ?? "");
   const marker = "\n\n[…]\n\n";
-  const keep = Math.max(0, max - marker.length);
-  const head = Math.ceil(keep / 2);
-  return `${text.slice(0, head)}${marker}${text.slice(text.length - (keep - head))}`;
+  if (max <= marker.length) {
+    let end = Math.max(0, max);
+    if (end > 0 && isHigh(end - 1)) end--;
+    return text.slice(0, end);
+  }
+  const keep = max - marker.length;
+  let head = Math.ceil(keep / 2);
+  let tailStart = text.length - (keep - head);
+  if (head > 0 && isHigh(head - 1)) head--;
+  if (tailStart < text.length && isLow(tailStart)) tailStart++;
+  return `${text.slice(0, head)}${marker}${text.slice(tailStart)}`;
 }
 
 /**

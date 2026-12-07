@@ -18,12 +18,13 @@ reporting it.
 **Please do not report security issues in public issues, pull requests or
 discussions.**
 
-1. **Preferred:** report privately through GitHub. Open the repository's
-   **Security** tab and choose **Report a vulnerability**, or go to
-   <https://github.com/uniteducation-net/web/security/advisories/new>.
-2. **Alternative:** email **hello@uniteducation.net** with a subject line
-   starting with `[SECURITY]`. Use this if the GitHub button is not
-   available to you.
+1. **Email** **hello@uniteducation.net** with a subject line starting with
+   `[SECURITY]`.
+2. **Or GitHub:** if the repository's **Security** tab shows **Report a
+   vulnerability**, you can also report privately there
+   (<https://github.com/uniteducation-net/web/security/advisories/new>).
+   If the button is missing, private reporting is switched off, so please
+   use email.
 
 Reports in English or German are welcome. Our machine-readable contact
 details are at
@@ -70,7 +71,13 @@ We cannot offer a paid bug bounty, but we are happy to thank you publicly.
 - Vulnerabilities in third-party services we use, such as GitHub, Vercel,
   ImageKit, Tally or AI model providers. Please report those to the vendor.
 - The content of teachers' own workspace repositories.
-- Denial-of-service, load or volume testing, and spam through forms.
+- Denial-of-service, load or volume testing, and spam through forms. A
+  flaw that lets a single request get past the AI size or cost caps
+  (message count, input size, output tokens, agent steps) is in scope: show
+  it once with the smallest example that works, and do not repeat it.
+- Issues already listed under "Open follow-ups" in
+  [`docs/security.md`](docs/security.md), and issues someone has already
+  reported to us. We credit the first reporter.
 - Social engineering, phishing or physical attacks against our team,
   volunteers or users.
 - Reports from automated scanners without a demonstrated, practical impact,
@@ -83,25 +90,40 @@ We cannot offer a paid bug bounty, but we are happy to thank you publicly.
 
 ## Testing rules and safe harbour
 
-We will not take legal action against, or ask anyone to act against, people
-who research and report in good faith under this policy. To stay within it:
+UnitEd – unite education e.V. (see our
+[Impressum](https://uniteducation.net/de/terms/impressum)) considers security
+research that follows this policy to be authorised access to our systems.
+Such research does not breach section 4 of our
+[Terms of Use](https://uniteducation.net/en/terms/terms) (for example the
+rule against circumventing security mechanisms or usage restrictions), and
+we will not suspend your access because of it. We will not file a criminal
+complaint (Strafanzeige or Strafantrag) or bring civil claims against you
+for such research, including accidental slips made in good faith that you
+report promptly. We cannot bind public prosecutors or other parties, but if
+someone else takes action against you, we will confirm on request that you
+followed this policy. This policy cannot authorise testing of systems we do
+not run, such as GitHub, Vercel, ImageKit or AI providers; their own rules
+apply. To stay within it:
 
-- Only test with accounts and data you own. Use your own GitHub account and
-  your own workspace repository, and never access, change or delete
-  another person's data.
-- If you come across personal data, stop, do not keep or share it, and tell
-  us in your report.
+- Only test with your own GitHub account and workspace, or with accounts
+  whose owners have explicitly agreed to take part (for example, for tests
+  across accounts). Never access, change or delete anyone else's data.
+- If you come across personal data, or a token, API key or session cookie
+  that is not yours, stop. Do not use, keep or share it, and tell us in your
+  report how you got it.
 - Keep automated testing light. Every request to the AI routes
   (`/api/chat`, `/api/agent`, `/api/workspace/template-step`) costs the
   non-profit money, so do not script bulk requests against them.
 - Do not run denial-of-service tests or degrade the service for others.
-- Give us reasonable time to fix the issue before disclosing it.
+- Follow the disclosure terms above: 90 days from your report, or earlier
+  once a fix is live or we agree.
+- Do not demand payment or make threats.
 
 If you are unsure whether something is allowed, email us first.
 
 ## For maintainers
 
 How the app is protected, the checklist for new code and the dependency
-policy are in [`docs/security.md`](docs/security.md). Renew the `Expires`
-date in `src/lib/security-txt.ts` before it passes (its test fails 30 days
-ahead).
+policy are in [`docs/security.md`](docs/security.md). Keep the contacts
+here and in `src/lib/security-txt.ts` in step, and renew the `Expires` date
+there before it passes (see the open follow-ups in `docs/security.md`).
