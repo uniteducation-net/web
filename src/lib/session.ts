@@ -161,11 +161,21 @@ export type OAuthStatePayload = {
 const OAUTH_STATE_MAX_AGE_S = 60 * 30; // 30 min — matches the cookie maxAge
 
 /** Only allow same-site paths — never an open redirect. Applied when the
- *  flow starts AND again in the callback (defense in depth). */
+ *  flow starts AND again in the callback (defense in depth). Resolved with
+ *  the same WHATWG parser the redirect uses: it reads `\` as `/` and drops
+ *  tabs/newlines, so "/\evil.com" or "/\t/evil.com" would otherwise become
+ *  "//evil.com" — another host. Anything that leaves the origin is refused. */
 export function sanitizeNext(next: string | null | undefined): string {
-  return next && next.startsWith("/") && !next.startsWith("//")
-    ? next
-    : "/workspace";
+  const fallback = "/workspace";
+  if (!next || !next.startsWith("/") || next.startsWith("//")) return fallback;
+  try {
+    const base = "https://next.invalid";
+    const url = new URL(next, base);
+    if (url.origin !== base) return fallback;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return fallback;
+  }
 }
 
 export async function sealOAuthState(data: OAuthStatePayload): Promise<string> {

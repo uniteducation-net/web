@@ -94,7 +94,12 @@ export async function GET(request: NextRequest) {
     return response;
   }
 
-  await setSession({ ...session, installationId });
+  // Re-read: getValidUserToken() above may have rotated BOTH tokens in this
+  // request (the old refresh token dies on use) — spreading the pre-refresh
+  // copy would write the dead one back and log the teacher out at the next
+  // expiry. cookies().get() returns the value set earlier in this request.
+  const fresh = (await getSession()) ?? session;
+  await setSession({ ...fresh, installationId });
   // Return where the flow started: the callback stashed `next` in the signed
   // auth_next cookie before the install-screen bounce (popup flows land on
   // the auto-close page). Signature-verified AND re-sanitized — never trust

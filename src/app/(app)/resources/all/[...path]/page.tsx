@@ -6,7 +6,7 @@ import {
   getResourceDocument,
   linkifyResourceWikilinks,
 } from "@/lib/resources-graph";
-import { siteUrl } from "@/lib/site";
+import { serializeJsonLd, siteUrl } from "@/lib/site";
 import { MarkdownView } from "./_components/markdown-view";
 
 // Full-document reader for one repo file, served from the same shared
@@ -105,7 +105,7 @@ export default async function ResourceDocPage({
     <div className="container max-w-3xl py-10">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbLd) }}
       />
       <Link
         href={`/resources/all?focus=${focusParam}`}

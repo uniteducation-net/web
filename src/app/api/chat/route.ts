@@ -15,6 +15,7 @@ import {
 } from "@/lib/onboarding";
 import type { OnboardingUIMessage } from "@/app/(app)/workspace/start/_lib/onboarding-chat";
 import { isBotRequest } from "@/lib/botid";
+import { sanitizeUIMessages } from "@/lib/ui-message-guard";
 
 // Cost guard (06 step 5): past this many messages the interviewer is told to
 // wrap up immediately and emit whatever partial profile it has (nulls for
@@ -52,7 +53,9 @@ export async function POST(req: Request) {
   try {
     const body = (await req.json()) as { messages?: UIMessage[] };
     if (!Array.isArray(body.messages)) throw new Error("messages missing");
-    messages = body.messages;
+    // Text-only history: no client-supplied media URLs, tool approvals or
+    // system messages (lib/ui-message-guard.ts).
+    messages = sanitizeUIMessages(body.messages);
   } catch {
     return Response.json(
       { error: "Bad request: expected { messages }." },

@@ -7,7 +7,7 @@ import { Header } from "@/components/header";
 import { ImageKitClientProvider } from "@/components/imagekit-provider";
 import { hasLocale, i18n } from "@/i18n-config";
 import { fontVariables } from "@/lib/fonts";
-import { siteName, siteUrl } from "@/lib/site";
+import { serializeJsonLd, siteName, siteUrl } from "@/lib/site";
 import { getDictionary } from "./dictionaries";
 import "../../globals.css";
 
@@ -75,7 +75,7 @@ export default async function RootLayout({
       <body className="min-h-full flex flex-col">
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
         />
         <ImageKitClientProvider>
           <Header

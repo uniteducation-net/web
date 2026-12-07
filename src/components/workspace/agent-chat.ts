@@ -30,7 +30,7 @@ export interface UsageSignal {
 export type AgentUITools = {
   listFiles: {
     input: Record<string, never>;
-    output: { files: string[] } | undefined;
+    output: { files: string[]; truncated?: boolean; total?: number } | undefined;
   };
   readFile: {
     input: { path: string };

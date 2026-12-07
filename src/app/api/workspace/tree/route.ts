@@ -15,9 +15,27 @@ import {
 } from "@/lib/github";
 
 const CACHE_TTL_MS = 30_000;
+// Bounds for the per-instance cache: expired entries are swept on every
+// write, the oldest goes first past CACHE_MAX_KEYS, and outsized trees are
+// never cached (a signed-in user can point the workspace at any repo the
+// installation covers).
+const CACHE_MAX_KEYS = 200;
+const CACHE_MAX_ENTRIES = 20_000;
 
 type TreeEntry = { path: string; sha: string };
 const treeCache = new Map<string, { expiresAt: number; tree: TreeEntry[] }>();
+
+function cacheTree(key: string, tree: TreeEntry[]) {
+  const now = Date.now();
+  for (const [k, v] of treeCache) if (v.expiresAt <= now) treeCache.delete(k);
+  if (tree.length > CACHE_MAX_ENTRIES) return;
+  treeCache.delete(key); // re-insert at the end: Map order = age order
+  if (treeCache.size >= CACHE_MAX_KEYS) {
+    const oldest = treeCache.keys().next().value;
+    if (oldest !== undefined) treeCache.delete(oldest);
+  }
+  treeCache.set(key, { expiresAt: now + CACHE_TTL_MS, tree });
+}
 
 export async function GET() {
   const session = await getSession();
@@ -46,7 +64,7 @@ export async function GET() {
 
   try {
     const tree = await getTree(installationId, repo.owner, repo.name);
-    treeCache.set(cacheKey, { expiresAt: Date.now() + CACHE_TTL_MS, tree });
+    cacheTree(cacheKey, tree);
     return NextResponse.json(tree);
   } catch (err) {
     if (err instanceof GitHubRateLimitError) {

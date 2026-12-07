@@ -23,6 +23,22 @@ describe("sanitizeNext", () => {
     expect(sanitizeNext("//evil.example")).toBe("/workspace");
   });
 
+  it("rejects paths the URL parser turns into another host", () => {
+    // WHATWG URL parsing reads "\" as "/" and strips tab/newline, so each of
+    // these would otherwise redirect to //evil.example.
+    expect(sanitizeNext("/\\evil.example")).toBe("/workspace");
+    expect(sanitizeNext("/\\\\evil.example/x")).toBe("/workspace");
+    expect(sanitizeNext("/\t/evil.example")).toBe("/workspace");
+    expect(sanitizeNext("/\n/evil.example")).toBe("/workspace");
+  });
+
+  it("keeps query strings and fragments on in-app paths", () => {
+    expect(sanitizeNext("/workspace/auth-complete?connect=wrong-account")).toBe(
+      "/workspace/auth-complete?connect=wrong-account",
+    );
+    expect(sanitizeNext("/workspace?x=1#h")).toBe("/workspace?x=1#h");
+  });
+
   it("falls back for missing or relative values", () => {
     expect(sanitizeNext(null)).toBe("/workspace");
     expect(sanitizeNext(undefined)).toBe("/workspace");

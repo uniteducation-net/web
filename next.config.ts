@@ -21,7 +21,9 @@ const contentSecurityPolicy = [
   "img-src 'self' data: blob: https://ik.imagekit.io https://i.ytimg.com https://avatars.githubusercontent.com",
   "media-src 'self' blob: https://ik.imagekit.io",
   "font-src 'self' data:",
-  `connect-src 'self' https://ik.imagekit.io${isDev ? " ws: https://va.vercel-scripts.com" : ""}`,
+  // openrouter.ai = the browser-side PKCE key exchange that finishes
+  // "Connect OpenRouter" in Settings (workspace-shell.tsx); exact origin only.
+  `connect-src 'self' https://ik.imagekit.io https://openrouter.ai${isDev ? " ws: https://va.vercel-scripts.com" : ""}`,
   "worker-src 'self' blob:",
   // tally.so = embedded forms (full-page iframes + the lazy feedback popup).
   "frame-src 'self' https://www.youtube-nocookie.com https://tally.so",

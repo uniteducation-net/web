@@ -241,6 +241,11 @@ export const getContent = cache(
   },
 );
 
+/** `draft: true` keeps an item off every public surface: listings, its
+ *  detail page, sitemap.xml and llms-full.txt. */
+export const isDraft = (entry: { frontmatter: unknown } | null): boolean =>
+  Boolean((entry?.frontmatter as { draft?: boolean } | undefined)?.draft);
+
 /** All items of a type for a locale (EN fallback per item), drafts excluded. */
 export const getAllContent = cache(
   async <T extends ContentType>(
@@ -252,8 +257,7 @@ export const getAllContent = cache(
     );
     return entries.filter(
       (entry): entry is ContentEntry<Frontmatter<T>> =>
-        entry !== null &&
-        !(entry.frontmatter as { draft?: boolean }).draft,
+        entry !== null && !isDraft(entry),
     );
   },
 );

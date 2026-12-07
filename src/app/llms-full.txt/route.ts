@@ -2,7 +2,12 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { i18n } from "@/i18n-config";
-import { getContent, getSlugs, type ContentType } from "@/lib/content";
+import {
+  getContent,
+  getSlugs,
+  isDraft,
+  type ContentType,
+} from "@/lib/content";
 import { getResourcesSnapshot } from "@/lib/resources-graph";
 import { siteName, siteUrl } from "@/lib/site";
 
@@ -37,6 +42,7 @@ export async function GET() {
     parts.push(`# ${heading}`, "");
     for (const slug of slugs) {
       const entry = await getContent(type, slug, "en");
+      if (isDraft(entry)) continue;
       for (const lang of i18n.locales) {
         let raw: string;
         try {

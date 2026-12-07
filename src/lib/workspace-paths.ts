@@ -27,3 +27,15 @@ export function isValidPath(path: string): boolean {
     path.split("/").every((seg) => seg !== "" && seg !== "." && seg !== "..")
   );
 }
+
+/**
+ * Stricter guard for assistant-initiated writes: no path segment may start
+ * with "." — keeps a prompt-injected write out of .github/ (Actions
+ * workflows), .devcontainer/, .vscode/, .gitmodules and .gitattributes.
+ * Reads and the teacher's own editor saves stay on isValidPath.
+ */
+export function isValidAgentWritePath(path: string): boolean {
+  return (
+    isValidPath(path) && path.split("/").every((seg) => !seg.startsWith("."))
+  );
+}

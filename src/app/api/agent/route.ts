@@ -34,10 +34,17 @@ import {
 } from "@/lib/agent";
 import type { AgentUIMessage } from "@/components/workspace/agent-chat";
 import { isBotRequest } from "@/lib/botid";
+import { sanitizeUIMessages } from "@/lib/ui-message-guard";
 
 // The multi-step tool loop (up to AGENT_MAX_STEPS read→edit→write rounds)
 // can outrun the default function budget (99-known-issues #8; Vercel Pro).
 export const maxDuration = 300;
+
+// Per-request size guards. Matched to /api/workspace/save-chat's limits (500
+// messages / 500k chars) plus headroom for the next turn, so every saved and
+// restored conversation still goes through; past that, start a new chat.
+const MAX_AGENT_MESSAGES = 500;
+const MAX_AGENT_INPUT_CHARS = 600_000;
 
 export async function POST(req: Request) {
   const session = await getSession();
@@ -92,11 +99,23 @@ export async function POST(req: Request) {
   try {
     const body = (await req.json()) as { messages?: AgentUIMessage[] };
     if (!Array.isArray(body.messages)) throw new Error("messages missing");
-    messages = body.messages;
+    // Drops client-supplied media URLs, forged tool approvals and system
+    // messages; real tool-call history is kept (lib/ui-message-guard.ts).
+    messages = sanitizeUIMessages(body.messages);
   } catch {
     return Response.json(
       { error: "Bad request: expected { messages }." },
       { status: 400 },
+    );
+  }
+
+  if (
+    messages.length > MAX_AGENT_MESSAGES ||
+    JSON.stringify(messages).length > MAX_AGENT_INPUT_CHARS
+  ) {
+    return Response.json(
+      { error: "Conversation too large — start a new conversation." },
+      { status: 413 },
     );
   }
 

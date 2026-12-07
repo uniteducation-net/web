@@ -1,5 +1,10 @@
 import type { MetadataRoute } from "next";
-import { getContent, getSlugs, type ContentType } from "@/lib/content";
+import {
+  getContent,
+  getSlugs,
+  isDraft,
+  type ContentType,
+} from "@/lib/content";
 import { getResourcesSnapshot } from "@/lib/resources-graph";
 import { siteUrl } from "@/lib/site";
 
@@ -59,6 +64,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const type of CONTENT_TYPES) {
     for (const slug of getSlugs(type)) {
       const entry = await getContent(type, slug, "en");
+      if (isDraft(entry)) continue;
       entries.push({
         url: `${siteUrl}/en/${type}/${slug}`,
         lastModified: entry

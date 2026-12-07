@@ -6,7 +6,7 @@ import { ContentArticle } from "@/components/content/content-article";
 import { Button } from "@/components/ui/button";
 import { hasLocale } from "@/i18n-config";
 import { getContent, getSlugs } from "@/lib/content";
-import { localeAlternates, siteUrl } from "@/lib/site";
+import { localeAlternates, serializeJsonLd, siteUrl } from "@/lib/site";
 import { formatDate } from "@/lib/utils";
 import { getDictionary } from "../../dictionaries";
 
@@ -64,7 +64,7 @@ export default async function EventPage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(eventLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(eventLd) }}
       />
       <ContentArticle
       title={frontmatter.title}

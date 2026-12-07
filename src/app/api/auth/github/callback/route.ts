@@ -129,6 +129,26 @@ export async function GET(request: NextRequest) {
   }
   const githubUser = (await userRes.json()) as GitHubUser;
 
+  if (!state) {
+    // GitHub-initiated leg (no state, no PKCE): the code is not bound to this
+    // browser, so it could be an attacker's own code planted via a link
+    // (login CSRF — the victim would end up working in the attacker's repo).
+    // It may only refresh tokens for the account this browser is ALREADY
+    // signed in as (the permission-update leg, 99 #11, and the post-install
+    // leg of the popup flow). Anything else restarts the state + PKCE flow,
+    // which GitHub auto-approves for an already-authorized user; the signed
+    // auth_next cookie is left in place so a popup still ends on its
+    // auto-close page.
+    const existing = await getSession();
+    if (!existing || existing.user.login !== githubUser.login) {
+      const rawAuthNext = request.cookies.get(AUTH_NEXT_COOKIE)?.value;
+      const sealedNext = rawAuthNext ? await unsealAuthNext(rawAuthNext) : null;
+      const restart = new URL("/api/auth/github", appUrl);
+      restart.searchParams.set("next", sanitizeNext(sealedNext));
+      return NextResponse.redirect(restart);
+    }
+  }
+
   // Is the app already installed on the user's personal account?
   const installationsRes = await fetch(
     "https://api.github.com/user/installations",

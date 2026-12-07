@@ -8,6 +8,8 @@
 
 // Server-only module — never import from client components.
 
+import { fetchUntrustedUrl } from "@ai-sdk/provider-utils";
+
 const FETCH_TIMEOUT_MS = 10_000;
 const MAX_BYTES = 1_000_000;
 const MAX_EXCERPT_CHARS = 2000;
@@ -40,16 +42,34 @@ function htmlToText(html: string): string {
     .trim();
 }
 
+const excerptCache = new Map<string, { expiresAt: number; value: ProviderExcerpt }>();
+
 /**
  * Fetch one provider page and return a small readable excerpt. Caller picks
  * the card's "What we take" part; this just produces clean, capped text.
  */
 export async function fetchProviderExcerpt(url: string): Promise<ProviderExcerpt> {
+  const hit = excerptCache.get(url);
+  if (hit && hit.expiresAt > Date.now()) return hit.value;
+  const value = await fetchExcerptUncached(url);
+  // Usable results for an hour, failures for a minute. The key set is
+  // bounded: URLs only come from the curated Resources index.
+  const ttl = value.text || value.isPdf ? 60 * 60_000 : 60_000;
+  excerptCache.set(url, { expiresAt: Date.now() + ttl, value });
+  return value;
+}
+
+async function fetchExcerptUncached(url: string): Promise<ProviderExcerpt> {
   try {
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    if (!url.startsWith("https://")) return { text: null, isPdf: false };
+    // SSRF guard: the URL comes from repo content and this runs for anonymous
+    // callers (template-step). fetchUntrustedUrl refuses localhost and
+    // private/link-local/metadata addresses — checked again on every
+    // redirect hop and at DNS-resolution time — and sends no credentials.
+    const res = await fetchUntrustedUrl({
+      url,
+      abortSignal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       headers: { "user-agent": "UnitEd-Resource-Fetch/1.0" },
-      redirect: "follow",
     });
     if (!res.ok) return { text: null, isPdf: false };
 

@@ -2,8 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { hasLocale } from "@/i18n-config";
-import { getContent, getSlugs } from "@/lib/content";
-import { localeAlternates, siteName, siteUrl } from "@/lib/site";
+import { getContent, getSlugs, isDraft } from "@/lib/content";
+import {
+  localeAlternates,
+  serializeJsonLd,
+  siteName,
+  siteUrl,
+} from "@/lib/site";
 import { getDictionary } from "../../dictionaries";
 import { UpdateArticle } from "../_components/update-article";
 
@@ -18,7 +23,7 @@ const load = async (params: Promise<{ lang: string; slug: string }>) => {
   const { lang, slug } = await params;
   if (!hasLocale(lang)) notFound();
   const entry = await getContent("updates", slug, lang);
-  if (!entry) notFound();
+  if (!entry || isDraft(entry)) notFound();
   const [dict, authorEntry] = await Promise.all([
     getDictionary(lang),
     entry.frontmatter.author
@@ -65,7 +70,7 @@ export default async function UpdatePage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(articleLd) }}
       />
       <UpdateArticle
       lang={lang}

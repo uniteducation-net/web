@@ -54,6 +54,9 @@ export async function POST(req: Request) {
         welcome_email: 1,
         update_subscriber: 1,
       }),
+      // A hung upstream must not pin the function until its platform limit;
+      // the catch below turns the timeout into upstream_unreachable.
+      signal: AbortSignal.timeout(10_000),
     });
   } catch (err) {
     console.error("newsletter: webhook request failed:", err);
