@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import {
@@ -7,12 +6,15 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { InlineText } from "@/components/inline-text";
 import type { Locale } from "@/i18n-config";
 import { cn } from "@/lib/utils";
 
 interface FaqItem {
   question: string;
   answer: string;
+  /** Renders the `bankAccount` slot below this answer. */
+  showBankAccount?: boolean;
 }
 
 interface FaqCategory {
@@ -30,42 +32,9 @@ interface FaqProps {
   /** Localized FAQ copy, from the dictionary. */
   dict: FaqDict;
   lang: Locale;
+  /** Bank details card, shown under answers flagged `showBankAccount`. */
+  bankAccount?: ReactNode;
 }
-
-const LINK_PATTERN = /\[([^\]]+)\]\(([^)]+)\)/g;
-
-const linkClassName = "underline underline-offset-4 hover:text-primary";
-
-/**
- * Renders `[label](href)` markdown links inside dictionary text.
- * Root-relative hrefs get the locale prefix; mailto/external stay as-is.
- */
-const renderInline = (text: string, lang: Locale): ReactNode[] => {
-  const nodes: ReactNode[] = [];
-  let lastIndex = 0;
-  for (const match of text.matchAll(LINK_PATTERN)) {
-    const [raw, label, href] = match;
-    if (match.index > lastIndex) nodes.push(text.slice(lastIndex, match.index));
-    nodes.push(
-      href.startsWith("/") ? (
-        <Link
-          key={match.index}
-          href={`/${lang}${href}`}
-          className={linkClassName}
-        >
-          {label}
-        </Link>
-      ) : (
-        <a key={match.index} href={href} className={linkClassName}>
-          {label}
-        </a>
-      ),
-    );
-    lastIndex = match.index + raw.length;
-  }
-  if (lastIndex < text.length) nodes.push(text.slice(lastIndex));
-  return nodes;
-};
 
 /**
  * Splits an answer into paragraphs; consecutive lines starting with "- "
@@ -82,7 +51,9 @@ const AnswerBody = ({ answer, lang }: { answer: string; lang: Locale }) => {
     blocks.push(
       <ul key={blocks.length} className="list-disc space-y-1 pl-5">
         {items.map((item) => (
-          <li key={item}>{renderInline(item, lang)}</li>
+          <li key={item}>
+            <InlineText text={item} lang={lang} />
+          </li>
         ))}
       </ul>,
     );
@@ -93,7 +64,11 @@ const AnswerBody = ({ answer, lang }: { answer: string; lang: Locale }) => {
       bullets.push(line.slice(2));
     } else {
       flushBullets();
-      blocks.push(<p key={blocks.length}>{renderInline(line, lang)}</p>);
+      blocks.push(
+        <p key={blocks.length}>
+          <InlineText text={line} lang={lang} />
+        </p>,
+      );
     }
   }
   flushBullets();
@@ -101,7 +76,7 @@ const AnswerBody = ({ answer, lang }: { answer: string; lang: Locale }) => {
   return <div className="space-y-2">{blocks}</div>;
 };
 
-const Faq = ({ className, dict, lang }: FaqProps) => {
+const Faq = ({ className, dict, lang, bankAccount }: FaqProps) => {
   return (
     <section id="faq" className={cn("py-32", className)}>
       <div className="container">
@@ -125,6 +100,7 @@ const Faq = ({ className, dict, lang }: FaqProps) => {
                   </AccordionTrigger>
                   <AccordionContent>
                     <AnswerBody answer={faq.answer} lang={lang} />
+                    {faq.showBankAccount && bankAccount}
                   </AccordionContent>
                 </AccordionItem>
               ))}

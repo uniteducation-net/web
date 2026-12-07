@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { ActiveMembers } from "@/components/active-members";
+import { DonationAccountCard } from "@/components/donation-account-card";
 import { Faq } from "@/components/faq";
 import { HomeHero } from "@/components/home-hero";
 import { HowItWorks } from "@/components/how-it-works";
@@ -45,7 +46,17 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         locale={lang}
         dict={dict.activeMembers}
       />
-      <Faq dict={dict.faq} lang={lang} />
+      <Faq
+        dict={dict.faq}
+        lang={lang}
+        bankAccount={
+          <DonationAccountCard
+            labels={dict.bankAccount}
+            lang={lang}
+            className="mx-0 mt-4"
+          />
+        }
+      />
     </>
   );
 }

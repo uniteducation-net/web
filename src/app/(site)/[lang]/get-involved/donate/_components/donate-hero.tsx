@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, BadgeCheck } from "lucide-react";
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 
@@ -16,6 +16,8 @@ interface DonateHeroProps {
   description: string[];
   primary: HeroButton;
   secondary?: HeroButton;
+  /** Short trust points shown as a checklist under the buttons. */
+  highlights?: string[];
   image: { src: string; alt: string };
   className?: string;
 }
@@ -51,11 +53,19 @@ const HeroCta = ({
   );
 };
 
+/** Arrow hinting where the CTA goes: down the page, off-site, or onward. */
+const CtaIcon = ({ url }: { url: string }) => {
+  if (url.startsWith("#")) return <ArrowDown className="size-4" />;
+  if (url.startsWith("http")) return <ArrowUpRight className="size-4" />;
+  return <ArrowRight className="size-4" />;
+};
+
 const DonateHero = ({
   heading,
   description,
   primary,
   secondary,
+  highlights,
   image,
   className,
 }: DonateHeroProps) => {
@@ -75,7 +85,7 @@ const DonateHero = ({
             <Button asChild size="lg" className="w-full sm:w-auto">
               <HeroCta button={primary}>
                 {primary.text}
-                <ArrowRight className="size-4" />
+                <CtaIcon url={primary.url} />
               </HeroCta>
             </Button>
             {secondary && (
@@ -85,10 +95,23 @@ const DonateHero = ({
                 size="lg"
                 className="w-full sm:w-auto"
               >
-                <HeroCta button={secondary}>{secondary.text}</HeroCta>
+                <HeroCta button={secondary}>
+                  {secondary.text}
+                  <CtaIcon url={secondary.url} />
+                </HeroCta>
               </Button>
             )}
           </div>
+          {highlights && highlights.length > 0 && (
+            <ul className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground lg:justify-start">
+              {highlights.map((item) => (
+                <li key={item} className="flex items-center gap-2">
+                  <BadgeCheck className="size-4 shrink-0" aria-hidden />
+                  {item}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         <IllustrationImage
           src={image.src}

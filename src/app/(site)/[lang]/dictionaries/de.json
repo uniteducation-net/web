@@ -429,6 +429,7 @@
         ]
       },
       {
+        "id": "donating",
         "title": "UnitEd unterstützen",
         "items": [
           {
@@ -437,7 +438,12 @@
           },
           {
             "question": "Kann ich an UnitEd spenden?",
-            "answer": "Ja. Spenden helfen uns, kostenlose Lernressourcen zu entwickeln und zu pflegen und den Zugang für Lehrkräfte weltweit zu verbessern. [Hier können Sie spenden](/get-involved/donate).\nUnitEd ist beim Finanzamt Kiel als gemeinnützig anerkannt. Wir können daher Zuwendungsbestätigungen (Spendenbescheinigungen) für Ihre Steuererklärung in Deutschland ausstellen. Mitglieder setzen dazu das Häkchen im [Mitgliedsformular](/get-involved/membership/join). Alle anderen Spenderinnen und Spender, auch bei Spenden über GoFundMe, wenden sich an [hello@uniteducation.net](mailto:hello@uniteducation.net). Außerhalb Deutschlands gelten andere Regeln, bitte prüfen Sie, was in Ihrem Land gilt. [Was das für Sie bedeutet](/updates/recognized-as-non-profit)."
+            "answer": "Ja. Spenden helfen uns, kostenlose Lernressourcen zu entwickeln und zu pflegen und den Zugang für Lehrkräfte weltweit zu verbessern. Sie können per Banküberweisung oder über GoFundMe auf unserer [Spendenseite](/get-involved/donate) spenden.\nUnitEd ist beim Finanzamt Kiel als gemeinnützig anerkannt. Wir können daher Zuwendungsbestätigungen (Spendenbescheinigungen) für Ihre Steuererklärung in Deutschland ausstellen. Mitglieder setzen dazu das Häkchen im [Mitgliedsformular](/get-involved/membership/join). Alle anderen Spenderinnen und Spender, auch bei Spenden über GoFundMe, wenden sich an [hello@uniteducation.net](mailto:hello@uniteducation.net). Außerhalb Deutschlands gelten andere Regeln, bitte prüfen Sie, was in Ihrem Land gilt. [Was das für Sie bedeutet](/updates/recognized-as-non-profit)."
+          },
+          {
+            "question": "Wie lautet die Bankverbindung für Spenden?",
+            "answer": "Bitte geben Sie als Verwendungszweck „Donation UnitEd“ an. Auf unserer [Spendenseite](/get-involved/donate) können Sie auch einen GiroCode mit Ihrer Banking-App scannen, der alles automatisch ausfüllt.\nBis das eigene Konto von UnitEd e.V. eröffnet ist, nimmt unser Vorstandsmitglied Josephine „Fini“ Gercke Überweisungen treuhänderisch für den Verein entgegen und gibt jede Spende vollständig weiter.",
+            "showBankAccount": true
           },
           {
             "question": "Wie werden Spenden verwendet?",
@@ -515,28 +521,118 @@
     "imageAlt": "Illustration einer Partnerschaftsvereinbarung",
     "primaryText": "Kontakt aufnehmen"
   },
+  "bankAccount": {
+    "heading": "Bankverbindung",
+    "accountHolder": "Kontoinhaber",
+    "iban": "IBAN",
+    "bic": "BIC",
+    "bankName": "Bank",
+    "reference": "Verwendungszweck",
+    "copyLabel": "Kopieren",
+    "copiedLabel": "Kopiert",
+    "nonProfitStatus": "Gemeinnützig anerkannt beim Finanzamt Kiel",
+    "nonProfitStatusTranslation": ""
+  },
   "donatePage": {
     "metaTitle": "Spenden",
-    "metaDescription": "Unterstützen Sie kostenlose Fortbildungsmaterialien für Lehrkräfte — spenden Sie an UnitEd per GoFundMe oder Banküberweisung.",
+    "metaDescription": "Unterstützen Sie kostenlose Lernressourcen für Lehrkräfte. Spenden Sie an UnitEd, einen gemeinnützigen Verein, per Banküberweisung oder über GoFundMe.",
     "heading": "Förderer werden",
     "description": [
-      "Als gemeinnütziger Verein sind wir auf Spenden angewiesen, um UnitEd aufzubauen. Bitte erwägen Sie, unsere GoFundMe-Kampagne zu unterstützen."
+      "UnitEd ist ein gemeinnütziger Verein, der kostenlose Lernressourcen für Menschen aufbaut, die ohne formale Ausbildung unterrichten. Ihre Spende hilft, dieses Wissen für Lehrkräfte überall frei zugänglich zu halten.",
+      "Am einfachsten spenden Sie per Banküberweisung: ohne Plattformgebühren, und unseren Code können Sie direkt mit Ihrer Banking-App scannen."
     ],
     "imageAlt": "Illustration von fallenden Münzen",
-    "primaryText": "Auf GoFundMe unterstützen",
-    "secondaryText": "Banküberweisung",
-    "bankDetails": {
-      "sectionHeading": "Per Banküberweisung spenden",
-      "accountHolder": "Kontoinhaber",
-      "iban": "IBAN",
-      "bic": "BIC",
-      "bankName": "Bank",
-      "comingSoon": "Demnächst verfügbar",
-      "copyLabel": "Kopieren",
-      "copiedLabel": "Kopiert",
-      "nonProfitStatus": "Gemeinnützig anerkannt beim Finanzamt Kiel",
-      "nonProfitStatusTranslation": ""
-    }
+    "primaryText": "Per Überweisung spenden",
+    "secondaryText": "Über GoFundMe spenden",
+    "highlights": [
+      "Gemeinnützig anerkannt",
+      "Spendenbescheinigung auf Anfrage",
+      "Keine Plattformgebühren bei Überweisung"
+    ],
+    "bankTransfer": {
+      "heading": "Per Banküberweisung spenden",
+      "description": "Übernehmen Sie die Daten in Ihre Banking-App oder scannen Sie den Code. Jeder Betrag hilft – als einmalige Spende oder als Dauerauftrag.",
+      "qr": {
+        "heading": "Mit der Banking-App scannen",
+        "description": "Empfänger, IBAN, BIC und Verwendungszweck werden automatisch ausgefüllt. Sie geben nur noch den Betrag ein und bestätigen.",
+        "alt": "GiroCode (EPC-QR-Code), der eine Überweisung auf das angezeigte Konto ausfüllt",
+        "support": "GiroCode / EPC-QR-Code, unterstützt von den meisten Banking-Apps in Deutschland, Österreich, den Niederlanden, Belgien und Finnland."
+      },
+      "interim": {
+        "title": "Warum läuft das Konto auf eine Person?",
+        "text": "UnitEd e.V. eröffnet gerade ein eigenes Vereinskonto. Bis dahin nimmt unser Vorstandsmitglied [Josephine „Fini“ Gercke](/team/fini) Überweisungen treuhänderisch für den Verein entgegen und gibt jede Spende vollständig weiter. Sobald das Vereinskonto eröffnet ist, aktualisieren wir die Angaben hier."
+      },
+      "nameCheck": "Bitte geben Sie den Kontoinhaber genau wie angegeben ein: Banken gleichen den Empfängernamen mit der IBAN ab und warnen bei Abweichungen.",
+      "receipt": "Sie benötigen eine Spendenbescheinigung für Ihre Steuererklärung? Schreiben Sie an [hello@uniteducation.net](mailto:hello@uniteducation.net?subject=Spendenbescheinigung) mit Ihrem vollständigen Namen, Ihrer Postanschrift sowie Betrag und Datum Ihrer Überweisung."
+    },
+    "impact": {
+      "heading": "Was Ihre Spende möglich macht",
+      "description": "UnitEd ist für alle Lehrkräfte kostenlos. Ihre Unterstützung sorgt dafür, dass das so bleibt.",
+      "items": [
+        {
+          "title": "Die Lernplattform",
+          "description": "Aufbau und Betrieb der Plattform und ihrer individuellen Lernpfade."
+        },
+        {
+          "title": "Praxisnahe Inhalte",
+          "description": "Recherche, Erstellung und Prüfung von Ressourcen gemeinsam mit Lehrkräften."
+        },
+        {
+          "title": "Übersetzung & Barrierefreiheit",
+          "description": "Ressourcen in mehr Sprachen und auf alltäglichen Geräten nutzbar machen."
+        },
+        {
+          "title": "Community & Safeguarding",
+          "description": "Unsere Community von Lehrkräften unterstützen und für alle sicher halten."
+        }
+      ]
+    },
+    "trust": {
+      "heading": "Ihre Spende in guten Händen",
+      "items": [
+        {
+          "title": "Gemeinnützig anerkannt",
+          "description": "UnitEd – unite education e.V. ist ein eingetragener Verein und vom Finanzamt Kiel als gemeinnützig anerkannt.",
+          "linkText": "Was das für Sie bedeutet"
+        },
+        {
+          "title": "Nur für unsere Mission",
+          "description": "Als gemeinnütziger Verein dürfen wir Mittel nur für die Zwecke unserer Satzung verwenden, und das Finanzamt prüft dies regelmäßig. Wir kommunizieren transparent, wie Spenden eingesetzt werden.",
+          "linkText": ""
+        },
+        {
+          "title": "Spendenbescheinigungen",
+          "description": "Wir stellen Zuwendungsbestätigungen für Ihre Steuererklärung in Deutschland aus. Schreiben Sie uns einfach eine E-Mail.",
+          "linkText": "Bescheinigung anfordern"
+        },
+        {
+          "title": "Echte Menschen dahinter",
+          "description": "Unser Team und unser Vorstand stellen sich mit Namen und Gesicht vor. Fragen zu Ihrer Spende? Schreiben Sie uns jederzeit.",
+          "linkText": "Team kennenlernen"
+        }
+      ]
+    },
+    "otherWays": {
+      "heading": "Weitere Möglichkeiten zu helfen",
+      "items": [
+        {
+          "title": "Über GoFundMe spenden",
+          "description": "Lieber per Karte oder einer anderen Online-Zahlungsart? Spenden Sie über unsere GoFundMe-Kampagne.",
+          "linkText": "Zu GoFundMe"
+        },
+        {
+          "title": "Mitglied werden",
+          "description": "Unterstützen Sie UnitEd ab 5 € im Monat und stimmen Sie bei unseren Mitgliederversammlungen mit.",
+          "linkText": "Mitglied werden"
+        },
+        {
+          "title": "Zeit schenken",
+          "description": "Engagieren Sie sich ehrenamtlich oder teilen Sie Ihr Wissen mit Lehrkräften weltweit.",
+          "linkText": "Mitmachen"
+        }
+      ]
+    },
+    "faqHeading": "Fragen zum Spenden"
   },
   "shareKnowledgePage": {
     "metaTitle": "Wissen teilen",

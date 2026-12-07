@@ -429,6 +429,7 @@
         ]
       },
       {
+        "id": "donating",
         "title": "Supporting UnitEd",
         "items": [
           {
@@ -437,7 +438,12 @@
           },
           {
             "question": "Can I donate to UnitEd?",
-            "answer": "Yes. Donations help us develop and maintain free learning resources and improve access for educators worldwide. Donations can be made [here](/get-involved/donate).\nUnitEd is \"Gemeinnützig anerkannt beim Finanzamt Kiel\" (recognized as a non-profit by the Kiel tax office), so we can issue official donation receipts for German tax returns. Members can tick the box in the [membership form](/get-involved/membership/join). All other donors, including those who gave via GoFundMe, can request one at [hello@uniteducation.net](mailto:hello@uniteducation.net). Tax rules outside Germany differ, so please check what applies in your country. [Read what this means for you](/updates/recognized-as-non-profit)."
+            "answer": "Yes. Donations help us develop and maintain free learning resources and improve access for educators worldwide. You can donate by bank transfer or via GoFundMe on our [donation page](/get-involved/donate).\nUnitEd is \"Gemeinnützig anerkannt beim Finanzamt Kiel\" (recognized as a non-profit by the Kiel tax office), so we can issue official donation receipts for German tax returns. Members can tick the box in the [membership form](/get-involved/membership/join). All other donors, including those who gave via GoFundMe, can request one at [hello@uniteducation.net](mailto:hello@uniteducation.net). Tax rules outside Germany differ, so please check what applies in your country. [Read what this means for you](/updates/recognized-as-non-profit)."
+          },
+          {
+            "question": "What are the bank details for donations?",
+            "answer": "Please use the reference “Donation UnitEd”. On our [donation page](/get-involved/donate) you can also scan a GiroCode with your banking app to fill everything in automatically.\nUntil UnitEd e.V.’s own account is open, our board member Josephine “Fini” Gercke receives bank transfers in trust for the association and passes every donation on in full.",
+            "showBankAccount": true
           },
           {
             "question": "How are donations used?",
@@ -515,28 +521,118 @@
     "imageAlt": "Illustration of a partnership agreement",
     "primaryText": "Get in Touch"
   },
+  "bankAccount": {
+    "heading": "Bank details",
+    "accountHolder": "Account holder",
+    "iban": "IBAN",
+    "bic": "BIC",
+    "bankName": "Bank",
+    "reference": "Reference",
+    "copyLabel": "Copy",
+    "copiedLabel": "Copied",
+    "nonProfitStatus": "Gemeinnützig anerkannt beim Finanzamt Kiel",
+    "nonProfitStatusTranslation": "Recognized as a non-profit by the Kiel tax office"
+  },
   "donatePage": {
     "metaTitle": "Donate",
-    "metaDescription": "Support free training resources for educators — donate to UnitEd via GoFundMe or bank transfer.",
+    "metaDescription": "Support free learning resources for educators. Donate to UnitEd, a recognized non-profit, by bank transfer or via GoFundMe.",
     "heading": "Become a Sponsor",
     "description": [
-      "As a non-profit organization we are reliant on donations to build UnitEd. Please consider supporting our GoFundMe campaign."
+      "UnitEd is a non-profit association building free learning resources for people who teach without formal training. Your donation helps keep that knowledge free for educators everywhere.",
+      "The easiest way to give is a direct bank transfer: no platform fees, and you can scan our code with your banking app."
     ],
     "imageAlt": "Illustration of falling coins",
-    "primaryText": "Support on GoFundMe",
-    "secondaryText": "Bank Transfer",
-    "bankDetails": {
-      "sectionHeading": "Donate via Bank Transfer",
-      "accountHolder": "Account Holder",
-      "iban": "IBAN",
-      "bic": "BIC",
-      "bankName": "Bank Name",
-      "comingSoon": "Coming soon",
-      "copyLabel": "Copy",
-      "copiedLabel": "Copied",
-      "nonProfitStatus": "Gemeinnützig anerkannt beim Finanzamt Kiel",
-      "nonProfitStatusTranslation": "Recognized as a non-profit by the Kiel tax office"
-    }
+    "primaryText": "Donate by bank transfer",
+    "secondaryText": "Donate via GoFundMe",
+    "highlights": [
+      "Recognized non-profit",
+      "Donation receipts on request",
+      "No platform fees on bank transfers"
+    ],
+    "bankTransfer": {
+      "heading": "Donate by bank transfer",
+      "description": "Copy the details into your banking app or scan the code. Any amount helps, as a one-off gift or a standing order.",
+      "qr": {
+        "heading": "Scan with your banking app",
+        "description": "Recipient, IBAN, BIC and reference are filled in for you. Just enter the amount and confirm.",
+        "alt": "GiroCode (EPC QR code) that fills in a bank transfer to the account shown",
+        "support": "GiroCode / EPC QR code, supported by most banking apps in Germany, Austria, the Netherlands, Belgium and Finland."
+      },
+      "interim": {
+        "title": "Why is the account in a person's name?",
+        "text": "UnitEd e.V. is still opening its own association account. Until then, our board member [Josephine “Fini” Gercke](/team/fini) receives bank transfers in trust for the association and passes every donation on in full. We will update these details as soon as the association account is open."
+      },
+      "nameCheck": "Please enter the account holder exactly as shown: banks compare the recipient’s name with the IBAN and may warn you if it differs.",
+      "receipt": "Need a donation receipt for your German tax return? Email [hello@uniteducation.net](mailto:hello@uniteducation.net?subject=Donation%20receipt) with your full name, postal address, and the amount and date of your transfer."
+    },
+    "impact": {
+      "heading": "What your donation makes possible",
+      "description": "UnitEd is free for every educator. Your support is what keeps it that way.",
+      "items": [
+        {
+          "title": "The learning platform",
+          "description": "Building and running the platform and its customized learning paths."
+        },
+        {
+          "title": "Practical content",
+          "description": "Researching, writing and reviewing resources together with teachers."
+        },
+        {
+          "title": "Translation & accessibility",
+          "description": "Bringing resources to more languages and to everyday devices."
+        },
+        {
+          "title": "Community & safeguarding",
+          "description": "Supporting our educator community and keeping it safe for everyone."
+        }
+      ]
+    },
+    "trust": {
+      "heading": "Your donation in good hands",
+      "items": [
+        {
+          "title": "Recognized non-profit",
+          "description": "UnitEd – unite education e.V. is a registered association, recognized as a non-profit by the Kiel tax office.",
+          "linkText": "What this means for you"
+        },
+        {
+          "title": "Used only for our mission",
+          "description": "As a non-profit, we may only use funds for the purposes in our statutes, and the tax office checks this regularly. We will communicate transparently about how donations are used.",
+          "linkText": ""
+        },
+        {
+          "title": "Donation receipts",
+          "description": "We issue official donation receipts (Zuwendungsbestätigung) for German tax returns. Just send us an email.",
+          "linkText": "Request a receipt"
+        },
+        {
+          "title": "Real people behind it",
+          "description": "Our team and board are introduced with names and faces. Questions about your donation? Write to us any time.",
+          "linkText": "Meet the team"
+        }
+      ]
+    },
+    "otherWays": {
+      "heading": "Other ways to support",
+      "items": [
+        {
+          "title": "Donate via GoFundMe",
+          "description": "Prefer to pay by card or another online method? Give through our GoFundMe campaign.",
+          "linkText": "Open GoFundMe"
+        },
+        {
+          "title": "Become a member",
+          "description": "Support UnitEd from €5 a month and get a vote at our membership meetings.",
+          "linkText": "Become a member"
+        },
+        {
+          "title": "Give your time",
+          "description": "Volunteer with us or share your knowledge with educators worldwide.",
+          "linkText": "Get involved"
+        }
+      ]
+    },
+    "faqHeading": "Questions about donating"
   },
   "shareKnowledgePage": {
     "metaTitle": "Share Your Knowledge",

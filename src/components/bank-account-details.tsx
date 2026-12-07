@@ -6,7 +6,10 @@ import { cn } from "@/lib/utils";
 
 interface BankAccountField {
   label: string;
+  /** Shown in the card (e.g. an IBAN grouped in blocks of four). */
   value: string;
+  /** Written to the clipboard instead of `value` (e.g. the unspaced IBAN). */
+  copyValue?: string;
 }
 
 interface BankAccountStatus {
@@ -59,11 +62,11 @@ const BankAccountDetails = ({
           >
             <div className="min-w-0">
               <dt className="text-sm text-muted-foreground">{field.label}</dt>
-              <dd className="mt-1 truncate font-mono">{field.value}</dd>
+              <dd className="mt-1 font-mono wrap-break-word">{field.value}</dd>
             </div>
             <CopyValueButton
-              value={field.value}
-              copyLabel={copyLabel}
+              value={field.copyValue ?? field.value}
+              copyLabel={`${copyLabel}: ${field.label}`}
               copiedLabel={copiedLabel}
             />
           </div>

@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { BankAccountDetails } from "@/components/bank-account-details";
+import { DonationAccountCard } from "@/components/donation-account-card";
+import { Faq } from "@/components/faq";
 import { hasLocale } from "@/i18n-config";
 import { localeAlternates } from "@/lib/site";
 import { getDictionary } from "../../dictionaries";
+import { BankTransferSection } from "./_components/bank-transfer-section";
 import { DonateHero } from "./_components/donate-hero";
+import { DonateImpact } from "./_components/donate-impact";
+import { DonateTrust } from "./_components/donate-trust";
+import { OtherWaysToGive } from "./_components/other-ways-to-give";
+
+const GOFUNDME_URL = "https://gofund.me/aaac22b69";
 
 export async function generateMetadata({
   params,
@@ -27,37 +34,69 @@ export default async function DonatePage({
 
   const dict = await getDictionary(lang);
   const page = dict.donatePage;
-  const bank = page.bankDetails;
+
+  // The FAQ's donation questions, minus the bank-details one: the full
+  // card already sits at the top of this page.
+  const donatingFaq = dict.faq.categories.find(
+    (category) => "id" in category && category.id === "donating",
+  );
 
   return (
     <>
       <DonateHero
         heading={page.heading}
         description={page.description}
-        primary={{ text: page.primaryText, url: "https://gofund.me/aaac22b69" }}
-        secondary={{ text: page.secondaryText, url: "#bank-details" }}
+        primary={{ text: page.primaryText, url: "#bank-details" }}
+        secondary={{ text: page.secondaryText, url: GOFUNDME_URL }}
+        highlights={page.highlights}
         image={{ src: "/illustrations/make-it-rain.svg", alt: page.imageAlt }}
       />
-      {/* Real account details land here soon — until then every field shows
-          the localized "coming soon" placeholder. */}
-      <section id="bank-details" className="container scroll-mt-24 pb-16 md:pb-24">
-        <BankAccountDetails
-          heading={bank.sectionHeading}
-          fields={[
-            { label: bank.accountHolder, value: bank.comingSoon },
-            { label: bank.iban, value: bank.comingSoon },
-            { label: bank.bic, value: bank.comingSoon },
-            { label: bank.bankName, value: bank.comingSoon },
-          ]}
-          copyLabel={bank.copyLabel}
-          copiedLabel={bank.copiedLabel}
-          status={{
-            text: bank.nonProfitStatus,
-            translation: bank.nonProfitStatusTranslation,
-            href: `/${lang}/updates/recognized-as-non-profit`,
+      <BankTransferSection
+        id="bank-details"
+        copy={page.bankTransfer}
+        lang={lang}
+        accountCard={
+          <DonationAccountCard
+            labels={dict.bankAccount}
+            lang={lang}
+            className="max-w-none"
+          />
+        }
+        className="pt-0 md:pt-4"
+      />
+      <DonateImpact
+        heading={page.impact.heading}
+        description={page.impact.description}
+        items={page.impact.items}
+      />
+      <DonateTrust
+        heading={page.trust.heading}
+        items={page.trust.items}
+        lang={lang}
+      />
+      <OtherWaysToGive
+        heading={page.otherWays.heading}
+        items={page.otherWays.items}
+        gofundmeUrl={GOFUNDME_URL}
+        lang={lang}
+      />
+      {donatingFaq && (
+        <Faq
+          dict={{
+            heading: page.faqHeading,
+            categories: [
+              {
+                ...donatingFaq,
+                items: donatingFaq.items.filter(
+                  (item) => !("showBankAccount" in item && item.showBankAccount),
+                ),
+              },
+            ],
           }}
+          lang={lang}
+          className="py-16 md:py-24"
         />
-      </section>
+      )}
     </>
   );
 }
