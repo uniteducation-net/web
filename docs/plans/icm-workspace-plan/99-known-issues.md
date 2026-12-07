@@ -260,7 +260,8 @@ Full write-up: [docs/security.md](../../security.md).
   `/api/workspace/template-step` (plus `/api/chat`, #3)
 - 🟠 Server-side fair-use limit for the free AI tier: the `fu` cookie resets
   when cookies are cleared; a real limit needs a shared store, e.g. a Redis
-  database from the Vercel Marketplace (such as Upstash Redis)
+  database from the Vercel Marketplace (such as Upstash Redis). Background
+  evaluation text is size-capped since 2026-12-07 (`clipEvaluationText()`)
 - 🟠 Fork the ICM reference repo (default `RinDig/icm-architect`, a
   third-party repo read live into agent and Start Here prompts) into the
   project's GitHub organisation and point `ICM_REFERENCE_REPO` at the fork

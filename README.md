@@ -59,6 +59,7 @@ check needs a Vercel OIDC token that a local server does not have. Never set
 
 - `AGENTS.md`: rules for code changes (media on ImageKit, component and
   token conventions, security rules). Read it before editing.
+- `SECURITY.md`: how to report a vulnerability (public policy).
 - `docs/security.md`: how the app is protected, the guard for each concern,
   the checklist for new code, dependency policy and open follow-ups.
 - `docs/plans/icm-workspace-plan/`: design plans for the workspace, in build

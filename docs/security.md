@@ -2,6 +2,8 @@
 
 Security notes for maintainers and coding agents. They cover the public site and the ICM teacher workspace app. When you add, move or remove a guard, update the table below in the same change.
 
+This repository is public. The reporting policy for outside researchers is [`SECURITY.md`](../SECURITY.md) at the repo root, and the site serves its RFC 9116 contact file at `/.well-known/security.txt` (`src/app/.well-known/security.txt/route.ts`, content in `src/lib/security-txt.ts`). Keep both in step, and renew `SECURITY_TXT_EXPIRES` before it passes: `src/lib/security-txt.test.ts` fails 30 days ahead. Write about open weaknesses here in terms of what to fix, not how to exploit them.
+
 ## How the app is protected
 
 There are four trust boundaries.
@@ -29,6 +31,7 @@ Route handlers get no built-in Origin check (only Server Actions do), and `req.j
 | Untrusted chat history | `sanitizeUIMessages()` | `src/lib/ui-message-guard.ts` | Keeps only `user` and `assistant` messages. Drops `file` and `reasoning-file` parts, any part with `approval` data or an approval state, and messages left empty. Used by `src/app/api/chat/route.ts` and `src/app/api/agent/route.ts`. |
 | AI cost and input size | `HARD_MAX_MESSAGES`, `MAX_INPUT_CHARS` (chat); `MAX_AGENT_MESSAGES`, `MAX_GATEWAY_INPUT_CHARS`, `MAX_OWN_KEY_INPUT_CHARS` (agent); `AGENT_MAX_STEPS`; `GATEWAY_MAX_OUTPUT_TOKENS` | `src/app/api/chat/route.ts`, `src/app/api/agent/route.ts`, `src/lib/agent.ts`, `src/lib/llm.ts` | Chat over the cap gets 400 or 413. Agent over the cap gets a UI stream error that the panel shows inline. Tool rounds are capped per reply, and on the free tier output tokens are capped too. |
 | Free-tier daily limit | `getFairUse()`, `addFairUseTokens()`, `FREE_TIER_DAILY_TOKEN_LIMIT` | `src/lib/fair-use.ts` | Counts tokens in the signed `fu` cookie. This is a courtesy limit, not enforcement (see Open follow-ups). |
+| Background evaluation size | `clipEvaluationText()`, `MAX_EVALUATION_TEXT_CHARS` | `src/lib/evaluation.ts` | `evaluateState()` always runs on the project's AI Gateway key. A text state (profile plus latest reflection) is capped at 16,000 characters, keeping the start and the end, so an oversized `profile.md` cannot inflate the cost. |
 | Agent reads | `readFile` / `listFiles` tools, `MAX_TOOL_FILE_CHARS`, `MAX_TOOL_LIST_FILES` | `src/lib/agent.ts` | Refuses files over the size cap instead of truncating them, so a cut-off copy is never written back. Caps file listings and reports `truncated` and `total`. `readIcmReference` output is not capped: it returns the external repo's file in full (up to GitHub's 1 MB contents limit), while the Start Here excerpt is cut to 3,000 characters. |
 | Agent writes | `isValidAgentWritePath()` | `src/lib/workspace-paths.ts` (used by `writeFile` in `src/lib/agent.ts`) | Applies the `isValidPath()` rules and also refuses any path segment that starts with `.`, which keeps writes out of `.github/`, `.devcontainer/` and similar. |
 | Path traversal | `isValidPath()` | `src/lib/workspace-paths.ts` | Refuses absolute paths, `..`, backslashes, control characters, empty segments and paths over 500 characters. Used by `src/app/api/workspace/file/route.ts`, `src/app/api/workspace/create/route.ts` and agent reads. |
@@ -133,8 +136,8 @@ These were left out of the December hardening on purpose. They need decisions or
   - Action: store the original sign-in time in the session and force a new sign-in after a fixed maximum, however often the cookie is refreshed.
   - Until then: there is no server-side session revocation. Logout deletes only the calling browser's cookie, and a copied cookie stays valid until it expires. To end every session, rotate `SESSION_SECRET`; this also invalidates in-flight `oauth_state` and `auth_next` cookies and resets the `fu` counters. To cut off one teacher, they must uninstall the GitHub App. Revoking only the user authorization leaves the routes that use the installation token (tree, file, agent) working for anyone holding the cookie.
 - [ ] **Server-side fair-use limit for the free AI tier.**
-  - Why: `FREE_TIER_DAILY_TOKEN_LIMIT` is counted in the `fu` cookie. Agent usage is reported back by the browser through `/api/settings`, and deleting the cookie resets the count. Also, `createNextStep` runs its background evaluation (`evaluateState()` in `src/lib/evaluation.ts`) on the project's AI Gateway key for every session, own-key ones included. For own-key sessions those tokens are never metered, and the profile text it sends is not size-capped.
-  - Action: count tokens on the server per GitHub login (and per IP for anonymous routes) in a shared store such as a KV/Redis database. Count the `createNextStep` evaluations too, and cap the profile text before evaluation.
+  - Why: `FREE_TIER_DAILY_TOKEN_LIMIT` is counted in the `fu` cookie. Agent usage is reported back by the browser through `/api/settings`, and deleting the cookie resets the count. Also, `createNextStep` runs its background evaluation (`evaluateState()` in `src/lib/evaluation.ts`) on the project's AI Gateway key for every session, own-key ones included. For own-key sessions those tokens are not metered. The text it sends is size-capped (`clipEvaluationText()`), so each call's cost is bounded.
+  - Action: count tokens on the server per GitHub login (and per IP for anonymous routes) in a shared store such as a KV/Redis database. Count the `createNextStep` evaluations too.
 - [ ] **Vercel WAF rate limits** for `/api/newsletter`, `/api/agent` and `/api/workspace/template-step`.
   - Why: BotID stops automated clients, but not a real browser repeating requests. These routes spend the AI Gateway key or the newsletter quota.
   - Action: in the Vercel dashboard, add per-IP rate-limit rules under Firewall. If `/api/chat` has no rule yet, add one too (see `docs/plans/icm-workspace-plan/99-known-issues.md`, issue 3).
@@ -165,3 +168,4 @@ These were left out of the December hardening on purpose. They need decisions or
   - `sanitizeNext()` refuses results that normalise to `//`, with a fuzz test
   - agent size caps are split between the free tier and own keys, and an over-cap request now gets a stream error
 - `21b4312`: the home hero "Get involved" link is now locale-prefixed. The unprefixed link caused a prefetch loop through the `/` to `/{lang}` redirect.
+- Public security policy: `SECURITY.md`, `/.well-known/security.txt`, and the size cap on background evaluation text (`clipEvaluationText()`).

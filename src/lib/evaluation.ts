@@ -100,6 +100,24 @@ export function fallbackEvaluation(
   return { category, source: "fallback", confidence: null, usageTokens: 0 };
 }
 
+/** Cap on a text state sent for evaluation. It always runs on the project's
+ *  AI Gateway key — own-key sessions included — and the profile text comes
+ *  from the teacher's repo, where it can be edited to any size. */
+export const MAX_EVALUATION_TEXT_CHARS = 16_000;
+
+/** Keep the start (the onboarding answers) and the end (the latest progress
+ *  and reflection) of an over-long state; elide the middle. */
+export function clipEvaluationText(
+  text: string,
+  max: number = MAX_EVALUATION_TEXT_CHARS,
+): string {
+  if (text.length <= max) return text;
+  const marker = "\n\n[…]\n\n";
+  const keep = Math.max(0, max - marker.length);
+  const head = Math.ceil(keep / 2);
+  return `${text.slice(0, head)}${marker}${text.slice(text.length - (keep - head))}`;
+}
+
 /**
  * Evaluate a state (the onboarding answers, or the growing profile text plus
  * the latest reflection) with Jev and pick the category of the next step.
@@ -124,7 +142,7 @@ export async function evaluateState(
   try {
     const result = await experimental_evaluate({
       model: gateway.evaluation("typesafe-ai/jev"),
-      state,
+      state: typeof state === "string" ? clipEvaluationText(state) : state,
       questions: {
         primary_need: {
           type: "choice",
