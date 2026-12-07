@@ -13,6 +13,13 @@ Prerequisites: none. Do this first.
    (Streamdown-based) already renders markdown inside chat bubbles; assistant-ui
    is a separate chat library we don't use.
 
+   > **Update 2026-12-07:** the project uses **pnpm**, not npm
+   > (`pnpm-lock.yaml`; read the `npm install` lines above as `pnpm add`).
+   > Use pnpm 10.34.9 (`npx -y pnpm@10.34.9 install`): an older pnpm (10.28)
+   > rewrites the lockfile's `libc` markers. Security `overrides` for
+   > vulnerable transitive dependencies live in `pnpm-workspace.yaml`. Next.js
+   > is now 16.5.0 (see 14).
+
 2. **Install AI Elements** (shadcn-registry style, components copy into `components/ai-elements/`):
    ```bash
    npx ai-elements@latest
@@ -52,6 +59,9 @@ Prerequisites: none. Do this first.
    ICM_REFERENCE_REPO=RinDig/icm-architect    # public method reference, read live
    RESOURCES_INSTALLATION_ID=...              # app installation on the org → 5,000 req/h instead of 60/h/IP for public reads
    ```
+   `.env.example` is the current, complete list. *Update 2026-12-07:* it also
+   documents the optional `BOTID_DISABLED=1`, which is only for running a
+   production build locally (14).
 
 6. **Create the folder skeleton**:
    ```

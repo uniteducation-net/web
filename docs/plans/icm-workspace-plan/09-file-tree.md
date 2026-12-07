@@ -10,6 +10,10 @@ Bottom (pinned) = settings + user. Structure left, action right — never mix.
 1. **`app/api/workspace/tree/route.ts`** (GET): session → `getTree` →
    return `{ path, sha }[]`. Cache in-memory per session for 30s (the agent
    panel and preview will also want it; don't hammer the API).
+   *Update 2026-12-07:* the per-instance cache is bounded (`cacheTree()` in
+   `src/app/api/workspace/tree/route.ts`): expired entries are swept on every
+   write, the oldest key is evicted past `CACHE_MAX_KEYS` (200), and trees
+   larger than `CACHE_MAX_ENTRIES` (20,000 entries) are never cached.
 
 2. **`components/workspace/file-tree.tsx`**:
    - Fetch the tree on mount; group paths into a nested folder structure.

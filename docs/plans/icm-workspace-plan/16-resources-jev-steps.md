@@ -51,6 +51,16 @@ final — categorize, never rewrite.
    creation; HTML pages are quoted as small excerpts with attribution, PDFs
    degrade to the card description + link (the repo contract's documented
    path).
+   *Update 2026-12-07 (SSRF guard):* provider URLs come from repo content and
+   the fetch also runs for anonymous callers (`/api/workspace/template-step`),
+   so `fetchProviderExcerpt()` only fetches `https://` URLs, goes through
+   `fetchUntrustedUrl` from `@ai-sdk/provider-utils` (validates every
+   redirect hop, sends no credentials), and uses an `undici` `Agent` whose
+   `connect.lookup` refuses private, loopback, link-local and metadata
+   addresses at connect time (also blocks DNS rebinding). Results are cached
+   per URL (1 h for usable results, 1 min for failures) and failures are
+   logged. Tests: `src/lib/fetch-provider.test.ts` (mocked DNS). Deploy note
+   on `undici`: 14.
 6. **Explorer** (`/resources/all`): the graph reads the whole repo via
    tarball; routing files (CONTEXT/README/CLAUDE) are tree/reader entries
    but not graph nodes; node colors key on the new `type:` values.

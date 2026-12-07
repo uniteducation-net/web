@@ -10,7 +10,8 @@ Prerequisites: 01–13 all verified. Last file.
    GitHub Apps; don't forget the prod app's private key). The three
    repo-provisioning vars are optional (defaults built in); set
    `RESOURCES_INSTALLATION_ID` only if the 60 req/h anonymous public-read
-   budget ever becomes a problem (99 issue 10).
+   budget ever becomes a problem (99 issue 10). Leave `BOTID_DISABLED`
+   **unset** in Production (see "Platform notes" below).
 
 2. **AI Gateway budget cap** (the NGO safety net):
    - Vercel dashboard → AI Gateway → set a **budget** on the project (e.g. $5/month = the free credit, hard stop).
@@ -43,6 +44,37 @@ Prerequisites: 01–13 all verified. Last file.
    GitHub App stats (installations count). Two numbers, five minutes.
 
 7. **Go/No-Go**: all rehearsal boxes ticked + budget cap confirmed = GO.
+
+## Platform notes (update 2026-12-07)
+
+- **Versions:** Next.js 16.5.0 (`next` and `eslint-config-next` pinned,
+  `@next/mdx` ^16.5.0). Install with pnpm 10.34.9 (01 step 1). Patched
+  transitive dependencies are pinned through `overrides` in
+  `pnpm-workspace.yaml`; `pnpm audit` is down to one low advisory (KaTeX, 99
+  #12).
+- **`serverExternalPackages: ["undici"]`** (`next.config.ts`): the SSRF-guarded
+  provider fetch (`src/lib/fetch-provider.ts`, 16) imports `undici` directly.
+  Keeping it external makes Vercel trace it from `node_modules` into the
+  function instead of bundling it. Do not remove it: the AI SDK's own runtime
+  `require` of undici cannot be resolved from the server bundle on Vercel,
+  and every provider excerpt would quietly fall back to a plain link.
+- **Request guard on every mutating API route:** `isBotRequest()`
+  (`src/lib/botid.ts`) first rejects cross-origin browser requests
+  (`Sec-Fetch-Site` must be `same-origin` when present; otherwise `Origin`
+  must match `x-forwarded-host`/`host`; requests without either header pass
+  to the next check). This check always runs. Then, in production only, it
+  runs Vercel BotID (`checkBotId`), skipped when `BOTID_DISABLED=1`. Routes
+  that need BotID must also be listed in `src/instrumentation-client.ts`.
+- **Local production testing:** BotID needs a Vercel OIDC token, which a
+  local `next start` does not have. Run `pnpm build`, then
+  `BOTID_DISABLED=1 pnpm start`. The server process is named `next-server`
+  (`pkill -f next-server` stops it). `BOTID_DISABLED` is a kill-switch for
+  local runs and, if ever needed, preview/e2e environments; leave it unset in
+  Production.
+- **Still open (owner, dashboard):** confirm the AI Gateway budget cap (step
+  2); add Vercel WAF rate-limit rules for `/api/chat` (99 #3) and for
+  `/api/newsletter`, `/api/agent` and `/api/workspace/template-step` (99
+  #12). Security overview: `docs/security.md`.
 
 ## Done when
 

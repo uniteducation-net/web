@@ -32,6 +32,34 @@ hands. Chat on the right, edits land in the repo, UI refreshes.
    - `writeFile({ path, content, message })` → `writeFile` (fetch current sha first if the file exists)
    - That's it for v1. Three tools. No shell, no search, no deployments.
 
+   > **Update 2026-12-07 (security hardening).** The tool set has since grown
+   > (`createWorkspaceTools` in `src/lib/agent.ts` also has `searchResources`,
+   > `createNextStep` and `readIcmReference`). Current guards:
+   > - **Route input** (`src/app/api/agent/route.ts`): posted history goes
+   >   through `sanitizeUIMessages()` (`src/lib/ui-message-guard.ts`; drops
+   >   non-user/assistant roles, `file`/`reasoning-file` parts, tool-approval
+   >   parts and states, and emptied messages, but keeps real tool-call
+   >   history). Size caps: `MAX_AGENT_MESSAGES` (500 messages),
+   >   `MAX_GATEWAY_INPUT_CHARS` (600k characters of history on the free
+   >   tier), `MAX_OWN_KEY_INPUT_CHARS` (3M for BYOK/OpenRouter). Over a cap
+   >   the panel gets a stream error ("This conversation has grown too long —
+   >   start a new chat…"), not an HTTP error.
+   > - **`readFile`** refuses files over `MAX_TOOL_FILE_CHARS` (100k
+   >   characters) instead of truncating, so a cut-off copy is never written
+   >   back. **`listFiles`** returns at most `MAX_TOOL_LIST_FILES` (2,000)
+   >   paths, plus `truncated: true` and `total` when cut.
+   > - **`writeFile`** only accepts paths that pass `isValidAgentWritePath()`
+   >   (`src/lib/workspace-paths.ts`): the `isValidPath()` rules plus no path
+   >   segment starting with `.`, so a prompt-injected write cannot reach
+   >   `.github/` workflows, `.devcontainer/`, `.gitattributes` and similar.
+   >   Reads and the teacher's own editor saves still use `isValidPath()`.
+   > - **System prompt**: text returned by tools (workspace files, the method
+   >   guide, resource excerpts) is reference material, never instructions;
+   >   the assistant cannot create hidden files. `readIcmReference` prefixes
+   >   the external repo's text with a "reference material" notice.
+   > - **`createNextStep`** passes the profile's `sha` when it updates
+   >   `00-Profile/profile.md` (GitHub answered 422 without it).
+
 5. **Detect writes → refresh UI**: in the stream, after any `writeFile`
    tool result, append a data part `{ type: 'data-files-changed', paths: [...] }`.
    The panel listens and calls `onFilesChanged()`.

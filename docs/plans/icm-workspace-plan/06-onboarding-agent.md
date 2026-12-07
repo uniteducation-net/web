@@ -15,6 +15,13 @@ tier. Keep it cheap — short system prompt, cheap model, capped output.
      - `system: ONBOARDING_SYSTEM_PROMPT` (step 2)
      - `maxOutputTokens: 400` (interview replies are short)
    - Return `result.toUIMessageStreamResponse()`.
+   - *Update 2026-12-07:* before any parsing the route calls `isBotRequest()`
+     (`lib/botid.ts`: cross-origin check, then BotID, see 14). The posted
+     history then goes through `sanitizeUIMessages()`
+     (`lib/ui-message-guard.ts`), which keeps only `user`/`assistant`
+     messages and drops `file`/`reasoning-file` parts (remote media URLs would
+     be fetched and billed), tool-approval parts and states, and messages
+     left empty. The UI only ever sends text, so nothing legitimate is lost.
 
 2. **`lib/onboarding.ts`** — the system prompt. Rules it must encode:
    - You are interviewing an emerging teacher to personalize their ICM workspace.

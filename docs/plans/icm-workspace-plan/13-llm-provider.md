@@ -21,6 +21,11 @@ ALWAYS uses the gateway (anonymous users have no keys). The workspace agent
    - Daily token ceiling (e.g. 200k tokens/day) via a signed counter cookie `fu` (`{ date, tokens }`).
    - In `/api/agent`: after each response, add `usage.totalTokens` to the counter; before each call, if over ceiling → return a friendly stream error: "Free daily limit reached — add your own key in Settings ⚙ to keep going."
    - Also enforce a hard `maxOutputTokens` (e.g. 2000) on the gateway path.
+   - *Update 2026-12-07:* the `fu` cookie (`lib/fair-use.ts`) is per browser
+     and resets when cookies are cleared, so it is a courtesy limit, not a
+     cost control. A real server-side limit needs a store such as Vercel KV;
+     until then the AI Gateway budget cap (14 step 2) is the only hard stop
+     (open follow-up, 99 #12). `/api/agent` also caps request size now (11).
 
 3. **Model picker (optional, keep tiny)**: a select in Settings with 2–3
    curated cheap models; store choice in the session cookie. Default to the
@@ -30,6 +35,7 @@ ALWAYS uses the gateway (anonymous users have no keys). The workspace agent
    - Client-side: generate `code_verifier`/`code_challenge` (S256), stash verifier in `sessionStorage`, redirect to `https://openrouter.ai/auth?callback_url=${APP_URL}/workspace&code_challenge=…&code_challenge_method=S256`.
    - Back in `/workspace`: read `?code=`, POST `https://openrouter.ai/api/v1/auth/keys` with `{ code, code_verifier, code_challenge_method }` → receive a user-controlled API key billed to THEIR OpenRouter account.
    - Send the key to `/api/settings` (12 step 5) → stored in the encrypted session cookie. Never persist it anywhere else.
+   - *Update 2026-12-07:* the key exchange is a browser `fetch` from `workspace-shell.tsx`, so the CSP `connect-src` in `next.config.ts` must list `https://openrouter.ai` (exact origin). It was missing, which made "Connect OpenRouter" fail; it is allowed now.
 
 5. **Error mapping**: provider 401/403 → "Your key seems invalid — update it
    in Settings." Provider 429 → "Rate limited — try again in a moment." Never

@@ -56,6 +56,14 @@ When the budget dies, free AI dies for ALL teachers until month reset.
   onboarding chat stays anonymous
 - **Affects:** 06 (add step), 13 (step 2), 14 (step 2)
 
+**Update (2026-12-07):** in code, `/api/chat` now rejects cross-origin
+browser requests before BotID (`isBotRequest()`, `src/lib/botid.ts`) and
+strips media/file parts from posted history (`sanitizeUIMessages()`), so a
+small request can no longer pull in billed media (06 step 1). The WAF rule
+and the budget cap are dashboard settings that cannot be checked from the
+repo; both remain open follow-ups in #12. The cookie fair-use counter is
+still bypassable; a server-side limit is also listed there.
+
 ## 🟠 4. Workspace detection by repo name is fragile — **MITIGATED (2026-09-14)**
 
 **Problem:** Plan 03 (`findExistingWorkspace`) matches repos by name prefix
@@ -202,6 +210,61 @@ diagnostics now log the 403's `x-accepted-github-permissions` /
 registration's configured permissions via `GET /app` (create route) on every
 occurrence.
 
+**Update (2026-12-07):** accepting stateless callbacks opened a login-CSRF
+hole (an attacker's own code in a link would sign the victim into the
+attacker's account). A stateless callback now only completes when the
+browser already has a session for the same GitHub login, which still covers
+the permission-update leg above; otherwise it restarts the state + PKCE flow
+via `/api/auth/github` (02, "GitHub-initiated callbacks").
+
+## 🔴 12. 2026-12 security review — **FIXED in code, follow-ups open (2026-12-07)**
+
+**Scope:** Next.js 16.3.6 → 16.5.0 plus patched transitive dependencies
+(`pnpm audit`: 111 advisories → 1 low), and a code review of the auth flow,
+API routes, agent tools and rendering. Shipped to `main` in commits
+`cd1a921`..`21b4312`. Full write-up: [docs/security.md](../../security.md).
+
+**Fixed (shipped):**
+- CSRF backstop: every mutating API route calls `isBotRequest()`
+  (`src/lib/botid.ts`), which rejects cross-origin browser requests before
+  the BotID check (14, "Platform notes")
+- Open redirect: `sanitizeNext()` (`src/lib/session.ts`) resolves `next`
+  with the URL parser and refuses anything off-origin (02 step 2)
+- Login CSRF on stateless OAuth callbacks (#11 update, 02); the `installed`
+  route no longer writes back a rotated-away refresh token (02 step 4)
+- Untrusted chat input: `sanitizeUIMessages()` on `/api/chat` and
+  `/api/agent`; request-size caps on `/api/agent` (06, 11)
+- Prompt-injection blast radius: the agent cannot write hidden paths
+  (`isValidAgentWritePath()`), `readFile`/`listFiles` are capped, and tool
+  output plus the external ICM reference are framed as reference text, not
+  instructions (07, 11)
+- SSRF: provider page fetch is https-only, validates every redirect hop and
+  refuses private/internal resolved addresses (16)
+- Rendering: JSON-LD is serialized with `serializeJsonLd()` (escapes `<`,
+  `src/lib/site.ts`); draft posts (`isDraft()`, `src/lib/content.ts`) stay
+  off listings, detail pages, the sitemap and `llms-full.txt`
+- Resource limits: bounded tree cache (09), 10 s timeout on the newsletter
+  webhook
+- Also fixed in the same change: CSP `connect-src` allows
+  `https://openrouter.ai` (Connect OpenRouter was blocked, 13 step 4);
+  `createNextStep` passes the profile sha (GitHub 422, 11)
+
+**Open follow-ups (owner):**
+- 🔴 Confirm the AI Gateway budget cap is active (14 step 2) — it is the
+  only hard stop on free-tier spend
+- 🟠 Vercel WAF rate-limit rules for `/api/newsletter`, `/api/agent` and
+  `/api/workspace/template-step` (plus `/api/chat`, #3)
+- 🟠 Server-side fair-use limit for the free AI tier: the `fu` cookie resets
+  when cookies are cleared; a real limit needs a store such as Vercel KV
+- 🟠 Fork or pin `ICM_REFERENCE_REPO` (default `RinDig/icm-architect`, a
+  third-party repo read live into agent and Start Here prompts) to an
+  org-owned copy
+- 🟡 Absolute session lifetime: the `session` cookie gets a fresh 30 days on
+  every write (e.g. each token refresh), so an active session never expires
+- 🟡 Remaining low KaTeX advisory: the fix needs KaTeX 0.18, which
+  `@streamdown/math` does not support yet
+- **Affects:** 02, 06, 07, 09, 11, 13, 14, 16
+
 ---
 
 ## Priority summary
@@ -218,3 +281,5 @@ occurrence.
 | 8 | Function timeouts | 🟡 mitigated | Small |
 | 9 | LLM data privacy | 🟡 | Copy change |
 | 10 | Public reads share IP rate budget | 🟡 mitigated | Small (caches + degradation + installation escape hatch) |
+| 11 | Permission grants not retroactive | 🟠 mitigated | Small (reconnect CTA + stateless callback, same-login only) |
+| 12 | 2026-12 security review follow-ups | 🔴 open (code fixes shipped) | Small (dashboard: budget cap, WAF rules) to medium (server-side fair-use store) |

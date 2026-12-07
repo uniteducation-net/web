@@ -38,6 +38,13 @@ Token split (important):
      `https://github.com/login/oauth/authorize?client_id=${GITHUB_CLIENT_ID}&redirect_uri=${APP_URL}/api/auth/github/callback&state=${state}&code_challenge=${challenge}&code_challenge_method=S256&allow_signup=true`
    - `allow_signup=true` is the default but we set it explicitly — **most teachers won't have a GitHub account**. The authorize screen doubles as their signup ("Create an account"), and the whole thing (signup → email verify → authorize → install) is one continuous bounce chain on GitHub's side. Our UI never adds screens in between: it stays ONE button, "Save my workspace".
    - No `scope` parameter (GitHub Apps ignore it; permissions live on the app).
+   - *Update 2026-12-07:* `next` always passes through `sanitizeNext()`
+     (`lib/session.ts`), here and again before every redirect that uses it.
+     It resolves the value with the WHATWG URL parser against a dummy origin
+     and falls back to `/workspace` for anything that leaves the origin or
+     normalises to `//` (`/\evil.com`, tab/newline tricks, `/.//evil.com`
+     were open redirects with the old `startsWith("/")` check). Fuzz-tested
+     in `src/lib/session-auth-next.test.ts`.
 
 3. **`app/api/auth/github/callback/route.ts`** (GET) — finish authorization:
    - Read `code` and `state`; compare `state` to the `oauth_state` cookie; mismatch → 400.
@@ -53,6 +60,11 @@ Token split (important):
    - GitHub redirects here after install with `?installation_id=…`.
    - Require an existing session (401 → `/api/auth/github`). Verify the `installation_id` appears in `GET /user/installations` for THIS session's user (binds the install to the logged-in account — don't trust the query param alone).
    - Merge `installationId` into the session, redirect to `/workspace`.
+   - *Update 2026-12-07:* the route re-reads the session (`getSession()`)
+     right before saving `installationId`. `getValidUserToken()` may have
+     rotated both tokens earlier in the same request; spreading the older
+     copy would write back the dead refresh token and log the teacher out at
+     the next expiry.
 
 5. **`app/api/auth/logout/route.ts`** (POST) — `clearSession()`, return `{ ok: true }`.
    - Note in a code comment: this only clears OUR cookie. Teachers who want to fully revoke access uninstall/Revoke the app in GitHub → Settings → Applications → GitHub Apps (`https://github.com/settings/installations`). Link that in the UI (12).
@@ -119,6 +131,16 @@ same rule as step 4), and lands the user on `/workspace`. Rejecting it (the
 pre-fix behavior) discarded the post-approval code and stranded the user with
 their old, under-privileged token — the live cause of #11 persisting after
 approval.
+
+**Update 2026-12-07 (login CSRF):** a stateless code is not bound to this
+browser, so an attacker could plant their own code in a link and sign the
+victim into the attacker's account. The callback now completes a stateless
+leg only when the browser already has a session for the **same GitHub
+login** (the permission-update leg and the post-install leg of the popup
+flow). Anything else redirects to `/api/auth/github` to restart the state +
+PKCE flow, which GitHub auto-approves for an already-authorized user; the
+signed `auth_next` cookie is kept so a popup still ends on its auto-close
+page. See `src/app/api/auth/github/callback/route.ts`.
 
 **Dashboard URL fields:** Homepage URL is a single cosmetic URL (OAuth never
 uses it). Callback URLs: up to 10 allowed — keep one per environment

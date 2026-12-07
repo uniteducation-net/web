@@ -59,3 +59,8 @@ account-ish lives here or in the 👤 menu. Nowhere else.
 > panel posts it back — cookies can't be set mid-stream). Remaining for 13:
 > `resolveModel` actually switching providers off the new session fields, and
 > enforcing `FREE_TIER_DAILY_TOKEN_LIMIT` before gateway calls.
+
+> **Update 2026-12-07:** "Connect OpenRouter" was blocked by the CSP until
+> `https://openrouter.ai` was added to `connect-src` in `next.config.ts` (the
+> browser posts the PKCE code to OpenRouter, 13 step 4). The fair-use meter
+> reads a cookie the teacher can clear; see 13 step 2 and 99 #12.
