@@ -2,7 +2,7 @@
 
 Security notes for maintainers and coding agents. They cover the public site and the ICM teacher workspace app. When you add, move or remove a guard, update the table below in the same change.
 
-This repository is public. The reporting policy for outside researchers is [`SECURITY.md`](../SECURITY.md) at the repo root, and the site serves its RFC 9116 contact file at `/.well-known/security.txt` (`src/app/.well-known/security.txt/route.ts`, content in `src/lib/security-txt.ts`). Keep both in step, and renew `SECURITY_TXT_EXPIRES` before it passes: `src/lib/security-txt.test.ts` fails 30 days ahead. Write about open weaknesses here in terms of what to fix, not how to exploit them.
+This repository is public. The reporting policy for outside researchers is [`SECURITY.md`](../SECURITY.md) at the repo root, and the site serves its RFC 9116 contact file at `/.well-known/security.txt` (`src/app/.well-known/security.txt/route.ts`, content in `src/lib/security-txt.ts`). Keep both in step. The `Expires` date renews itself: the route is prerendered at build time, so each deploy sets it `SECURITY_TXT_VALID_DAYS` (120) days ahead, matching the project's update cycle. If nothing is deployed for 120 days, the file lapses; redeploy and re-check the contacts. Write about open weaknesses here in terms of what to fix, not how to exploit them.
 
 ## How the app is protected
 
@@ -147,12 +147,6 @@ These were left out of the December hardening on purpose. They need decisions or
 - [ ] **Fork or pin `ICM_REFERENCE_REPO`.**
   - Why: the default, set in `icmReferenceRepoCoords()` in `src/lib/public-github.ts`, is a third-party public repo that is read live. Its text reaches the agent and the Start Here generator. It is framed as reference material, but its owner can change it at any time.
   - Action: fork it into the project's GitHub organisation and point `ICM_REFERENCE_REPO` at the fork.
-- [ ] **Turn on GitHub private vulnerability reporting.**
-  - Why: `SECURITY.md` and `security.txt` offer it as the second reporting channel, but it is off on the repo, so outside researchers can only use email for now.
-  - Action: a repo admin enables it under Settings → Code security → Private vulnerability reporting, then checks that the Security tab shows **Report a vulnerability**.
-- [ ] **Renew `security.txt` by 2027-11-01.**
-  - Why: `SECURITY_TXT_EXPIRES` in `src/lib/security-txt.ts` is 2027-12-01, and clients ignore an expired file. `src/lib/security-txt.test.ts` warns 30 days ahead, but nothing runs it on a schedule.
-  - Action: set a new date under a year ahead, re-check the contacts, and run `pnpm test`.
 - [ ] **KaTeX low advisory.**
   - Why: the fix needs KaTeX 0.18, a major jump that `@streamdown/math` does not support yet. Forcing it with an override would risk breaking math rendering in chat.
   - Action: upgrade when `@streamdown/math` supports KaTeX 0.18.2 or later, then re-run the audit.
@@ -174,4 +168,4 @@ These were left out of the December hardening on purpose. They need decisions or
   - `sanitizeNext()` refuses results that normalise to `//`, with a fuzz test
   - agent size caps are split between the free tier and own keys, and an over-cap request now gets a stream error
 - `21b4312`: the home hero "Get involved" link is now locale-prefixed. The unprefixed link caused a prefetch loop through the `/` to `/{lang}` redirect.
-- Public security policy: `SECURITY.md` (reporting channels, scope, safe harbour) and `/.well-known/security.txt`. Also size caps on background evaluation text (`clipEvaluationText()`) and on `readIcmReference` output.
+- Public security policy: `SECURITY.md` (reporting channels, scope, safe harbour) and `/.well-known/security.txt`, whose expiry renews to 120 days ahead on every deploy. GitHub private vulnerability reporting was enabled the same day. Also size caps on background evaluation text (`clipEvaluationText()`) and on `readIcmReference` output.
