@@ -8,7 +8,12 @@
 
 // Server-only module — never import from client components.
 
-import { fetchUntrustedUrl } from "@ai-sdk/provider-utils";
+import { lookup, type LookupAddress } from "node:dns";
+import {
+  fetchUntrustedUrl,
+  validateDownloadUrl,
+} from "@ai-sdk/provider-utils";
+import { Agent, fetch as undiciFetch } from "undici";
 
 const FETCH_TIMEOUT_MS = 10_000;
 const MAX_BYTES = 1_000_000;
@@ -42,6 +47,56 @@ function htmlToText(html: string): string {
     .trim();
 }
 
+// ─── SSRF guard ─────────────────────────────────────────────────────────
+// Provider URLs come from repo content and the fetch runs for anonymous
+// callers (template-step), so it must never reach localhost, private
+// networks or cloud metadata. Two layers:
+// 1. fetchUntrustedUrl (AI SDK) follows redirects itself and validates every
+//    hop's URL (scheme, localhost/.local names, private IP literals), and
+//    sends no credentials.
+// 2. This dispatcher checks every address a hostname resolves to, at connect
+//    time — so a public-looking name pointing at 10.x / 169.254.169.254, or
+//    DNS rebinding between check and connect, fails too.
+// undici is imported statically (not left to the library's runtime
+// createRequire, which the Next server bundle can't resolve on Vercel).
+
+/** Throws for private/loopback/link-local/CGNAT/multicast/metadata IPs. */
+function assertPublicAddress({ address, family }: LookupAddress) {
+  validateDownloadUrl(`https://${family === 6 ? `[${address}]` : address}/`);
+}
+
+const guardedDispatcher = new Agent({
+  connect: {
+    lookup: (hostname, options, callback) => {
+      lookup(hostname, { ...options, all: true }, (error, addresses) => {
+        if (error) return callback(error, "", 0);
+        try {
+          if (addresses.length === 0) {
+            throw new Error(`${hostname} did not resolve to an address`);
+          }
+          addresses.forEach(assertPublicAddress);
+        } catch (err) {
+          return callback(err as Error, "", 0);
+        }
+        if ((options as { all?: boolean }).all) {
+          (callback as unknown as (e: null, a: LookupAddress[]) => void)(
+            null,
+            addresses,
+          );
+        } else {
+          callback(null, addresses[0].address, addresses[0].family);
+        }
+      });
+    },
+  },
+});
+
+const guardedFetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+  undiciFetch(input as Parameters<typeof undiciFetch>[0], {
+    ...(init as Parameters<typeof undiciFetch>[1]),
+    dispatcher: guardedDispatcher,
+  })) as unknown as typeof fetch;
+
 const excerptCache = new Map<string, { expiresAt: number; value: ProviderExcerpt }>();
 
 /**
@@ -62,12 +117,11 @@ export async function fetchProviderExcerpt(url: string): Promise<ProviderExcerpt
 async function fetchExcerptUncached(url: string): Promise<ProviderExcerpt> {
   try {
     if (!url.startsWith("https://")) return { text: null, isPdf: false };
-    // SSRF guard: the URL comes from repo content and this runs for anonymous
-    // callers (template-step). fetchUntrustedUrl refuses localhost and
-    // private/link-local/metadata addresses — checked again on every
-    // redirect hop and at DNS-resolution time — and sends no credentials.
+    // See "SSRF guard" above: hop URLs validated by fetchUntrustedUrl,
+    // resolved addresses by guardedDispatcher.
     const res = await fetchUntrustedUrl({
       url,
+      fetch: guardedFetch,
       abortSignal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       headers: { "user-agent": "UnitEd-Resource-Fetch/1.0" },
     });
@@ -97,7 +151,16 @@ async function fetchExcerptUncached(url: string): Promise<ProviderExcerpt> {
     );
     const text = htmlToText(html).slice(0, MAX_EXCERPT_CHARS);
     return { text: text.length > 0 ? text : null, isPdf: false };
-  } catch {
+  } catch (err) {
+    // Degrade to link-out, but leave a trace: a silent failure here once
+    // hid every excerpt going missing.
+    const cause = err instanceof Error ? (err.cause as Error | undefined) : undefined;
+    console.warn(
+      "provider fetch failed:",
+      url,
+      err instanceof Error ? err.message : err,
+      cause?.message ?? "",
+    );
     return { text: null, isPdf: false };
   }
 }

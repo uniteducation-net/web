@@ -32,6 +32,36 @@ describe("sanitizeNext", () => {
     expect(sanitizeNext("/\n/evil.example")).toBe("/workspace");
   });
 
+  it("rejects dot segments that normalise to a protocol-relative path", () => {
+    for (const input of [
+      "/.//evil.example",
+      "/a/..//evil.example",
+      "/..//evil.example",
+      "/%2e%2e//evil.example",
+      "/./\\evil.example",
+      "/.//",
+    ]) {
+      expect(sanitizeNext(input)).toBe("/workspace");
+    }
+  });
+
+  it("never returns anything that resolves off-origin", () => {
+    const base = "https://uniteducation.net";
+    const pieces = ["/", "//", "\\", ".", "..", "%2e", "%2f", "%5c", "\t", "\n", "evil.example", "@", ":", "?", "#"];
+    // Every 1–4 piece combination starting with "/".
+    const inputs: string[] = [];
+    const build = (prefix: string, depth: number) => {
+      inputs.push(prefix);
+      if (depth === 0) return;
+      for (const p of pieces) build(prefix + p, depth - 1);
+    };
+    build("/", 4);
+    for (const input of inputs) {
+      const out = sanitizeNext(input);
+      expect(new URL(out, base).origin, `${JSON.stringify(input)} → ${out}`).toBe(base);
+    }
+  });
+
   it("keeps query strings and fragments on in-app paths", () => {
     expect(sanitizeNext("/workspace/auth-complete?connect=wrong-account")).toBe(
       "/workspace/auth-complete?connect=wrong-account",

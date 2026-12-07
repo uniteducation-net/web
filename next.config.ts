@@ -53,6 +53,10 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactCompiler: true,
   poweredByHeader: false,
+  // undici (the SSRF-guarded provider fetch, lib/fetch-provider.ts) stays a
+  // plain Node require: traced into the function from node_modules instead
+  // of being bundled.
+  serverExternalPackages: ["undici"],
   pageExtensions: ["ts", "tsx", "md", "mdx"],
   experimental: {
     // No single root layout exists (route groups + [lang] dynamic segment),

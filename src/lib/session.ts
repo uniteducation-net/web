@@ -172,7 +172,10 @@ export function sanitizeNext(next: string | null | undefined): string {
     const base = "https://next.invalid";
     const url = new URL(next, base);
     if (url.origin !== base) return fallback;
-    return `${url.pathname}${url.search}${url.hash}`;
+    // Dot segments normalise away ("/.//evil.com" → "//evil.com"), which
+    // would be protocol-relative again where the caller resolves it.
+    const path = `${url.pathname}${url.search}${url.hash}`;
+    return path.startsWith("//") ? fallback : path;
   } catch {
     return fallback;
   }

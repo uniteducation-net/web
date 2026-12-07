@@ -40,11 +40,13 @@ import { sanitizeUIMessages } from "@/lib/ui-message-guard";
 // can outrun the default function budget (99-known-issues #8; Vercel Pro).
 export const maxDuration = 300;
 
-// Per-request size guards. Matched to /api/workspace/save-chat's limits (500
-// messages / 500k chars) plus headroom for the next turn, so every saved and
-// restored conversation still goes through; past that, start a new chat.
+// Per-request size guards. Message count matches /api/workspace/save-chat
+// (500). Characters: the free tier ("AI on us", our key) gets save-chat's
+// 500k plus headroom for the next turn; BYOK/OpenRouter sessions spend their
+// own keys, so they only stay under Vercel's 4.5 MB request-body limit.
 const MAX_AGENT_MESSAGES = 500;
-const MAX_AGENT_INPUT_CHARS = 600_000;
+const MAX_GATEWAY_INPUT_CHARS = 600_000;
+const MAX_OWN_KEY_INPUT_CHARS = 3_000_000;
 
 export async function POST(req: Request) {
   const session = await getSession();
@@ -109,14 +111,25 @@ export async function POST(req: Request) {
     );
   }
 
+  const maxInputChars = onGateway
+    ? MAX_GATEWAY_INPUT_CHARS
+    : MAX_OWN_KEY_INPUT_CHARS;
   if (
     messages.length > MAX_AGENT_MESSAGES ||
-    JSON.stringify(messages).length > MAX_AGENT_INPUT_CHARS
+    JSON.stringify(messages).length > maxInputChars
   ) {
-    return Response.json(
-      { error: "Conversation too large — start a new conversation." },
-      { status: 413 },
-    );
+    // Same shape as the fair-use stop above: a stream error renders as a
+    // readable line in the panel (an HTTP error body would show as raw JSON).
+    const stream = createUIMessageStream<AgentUIMessage>({
+      execute({ writer }) {
+        writer.write({
+          type: "error",
+          errorText:
+            "This conversation has grown too long — start a new chat to keep going.",
+        });
+      },
+    });
+    return createUIMessageStreamResponse({ stream });
   }
 
   const { installationId, repo } = session;
