@@ -100,14 +100,14 @@ search engines not to index it. To allow signing in there, add the address to
 
 Before the site goes live:
 
-1. Give the Worker its final name in `cloudflare.config.ts` and connect the
-   domain. A new name is a new Worker without secrets, sessions and counters,
-   unless it is renamed in Cloudflare first.
+1. Publish to the Worker `united-web`, which `cloudflare.config.ts` names
+   together with its R2 bucket and AI Gateway, and connect the domain. The
+   beta is a Worker of its own that no build of this code updates any more.
 2. Set the secrets, with the callback and setup addresses of the GitHub App on
    the final domain.
 3. Set a spending limit on the AI Gateway.
-4. Have the privacy policy and the terms approved, and set their date
-   (`lastUpdated` in `src/content/terms/`).
+4. Check that the date of the privacy policy and the terms is the day they
+   take effect (`lastUpdated` in `src/content/terms/`).
 5. Sign in, create a workspace and ask the assistant something, once with the
    real keys. Send the newsletter form once.
 6. Remove `vercel.json` when nothing is deployed there any more.

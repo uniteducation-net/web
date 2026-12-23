@@ -14,7 +14,7 @@ const rateLimit = (namespace: string, limit: number) =>
 // itself (never here, this repo is public) are listed in .env.example.
 export default defineConfig({
   worker: defineWorker({
-    name: "united-web-beta",
+    name: "united-web",
     entrypoint,
     compatibilityDate: "2026-12-17",
     workersDev: true,
@@ -30,12 +30,12 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
       // The finished snapshot of the resources library.
-      RESOURCES: bindings.r2({ name: "united-web-beta", jurisdiction: "eu" }),
+      RESOURCES: bindings.r2({ name: "united-web", jurisdiction: "eu" }),
 
       // The free assistant. The model names are the only place to change it:
       // "@cf/…" runs on Workers AI, "author/model" comes from the catalog.
       AI: bindings.ai(),
-      AI_GATEWAY_ID: bindings.text("united-web-beta"),
+      AI_GATEWAY_ID: bindings.text("united-web"),
       AI_MODEL: bindings.text("@cf/google/gemma-4-26b-a4b-it"),
       AI_DECISION_MODEL: bindings.text("@cf/cloudflare/clef-flash"),
 
