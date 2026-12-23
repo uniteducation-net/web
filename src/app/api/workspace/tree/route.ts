@@ -1,8 +1,8 @@
 // 09 step 1: the teacher's repo file tree for the left sidebar.
 // Returns the flat blob list `{ path, sha }[]` (sorted by path) — nesting is
-// a client concern (file-tree.tsx). Cached in-memory for 30s per workspace:
-// the preview (10) and agent panel (11) also want this data, and the git
-// trees API is the one call we would otherwise hammer.
+// a client concern (file-tree.tsx). Never cached: it is asked for on opening
+// the workspace and right after a change, when an old list would hide the file
+// that was just written.
 // Plan: docs/plans/icm-workspace-plan/09-file-tree.md
 
 import { NextResponse } from "next/server";
@@ -13,29 +13,6 @@ import {
   findExistingWorkspace,
   getTree,
 } from "@/lib/github";
-
-const CACHE_TTL_MS = 30_000;
-// Bounds for the per-instance cache: expired entries are swept on every
-// write, the oldest goes first past CACHE_MAX_KEYS, and outsized trees are
-// never cached (a signed-in user can point the workspace at any repo the
-// installation covers).
-const CACHE_MAX_KEYS = 200;
-const CACHE_MAX_ENTRIES = 20_000;
-
-type TreeEntry = { path: string; sha: string };
-const treeCache = new Map<string, { expiresAt: number; tree: TreeEntry[] }>();
-
-function cacheTree(key: string, tree: TreeEntry[]) {
-  const now = Date.now();
-  for (const [k, v] of treeCache) if (v.expiresAt <= now) treeCache.delete(k);
-  if (tree.length > CACHE_MAX_ENTRIES) return;
-  treeCache.delete(key); // re-insert at the end: Map order = age order
-  if (treeCache.size >= CACHE_MAX_KEYS) {
-    const oldest = treeCache.keys().next().value;
-    if (oldest !== undefined) treeCache.delete(oldest);
-  }
-  treeCache.set(key, { expiresAt: now + CACHE_TTL_MS, tree });
-}
 
 export async function GET() {
   const session = await getSession();
@@ -56,15 +33,8 @@ export async function GET() {
     return NextResponse.json({ error: "no_workspace" }, { status: 409 });
   }
 
-  const cacheKey = `${installationId}:${repo.owner}/${repo.name}`;
-  const cached = treeCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) {
-    return NextResponse.json(cached.tree);
-  }
-
   try {
     const tree = await getTree(installationId, repo.owner, repo.name);
-    cacheTree(cacheKey, tree);
     return NextResponse.json(tree);
   } catch (err) {
     if (err instanceof GitHubRateLimitError) {

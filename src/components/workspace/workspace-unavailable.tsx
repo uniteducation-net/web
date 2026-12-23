@@ -12,6 +12,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/logo";
+import { postJson } from "@/lib/api-client";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -31,7 +32,7 @@ export function WorkspaceUnavailable({ reset }: { reset?: () => void }) {
     setLoggingOut(true);
     // Clears only our encrypted session cookie (02 step 5). Hard-nav so the
     // start page renders from a truly clean state.
-    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    await postJson("/api/auth/logout", {}).catch(() => {});
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = "/workspace/start";
   };

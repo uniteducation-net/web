@@ -13,7 +13,11 @@
 // Plan: docs/plans/icm-workspace-plan/15-markdown-editor.md
 
 import { useEffect, useRef, useState } from "react";
-import type { FileData, WorkspaceFileApi } from "./workspace-file-api";
+import {
+  UnreadableFile,
+  type FileData,
+  type WorkspaceFileApi,
+} from "./workspace-file-api";
 
 /** Fetch result, tagged with the path it belongs to so a stale response for
  *  a previous selection is never rendered. */
@@ -21,7 +25,12 @@ interface FetchResult {
   path: string;
   file: FileData | null;
   failed: boolean;
+  /** Why, when there is something useful to say. */
+  reason?: string;
 }
+
+const reasonOf = (error: unknown) =>
+  error instanceof UnreadableFile ? error.message : undefined;
 
 interface UseEditorFileInput {
   api: WorkspaceFileApi;
@@ -43,6 +52,8 @@ interface UseEditorFileInput {
 interface UseEditorFileResult {
   file: FileData | null;
   failed: boolean;
+  /** Why the file can't be opened, when there is something useful to say. */
+  failedReason?: string;
   loading: boolean;
   refreshing: boolean;
   /** Agent changed the open file while clean — show the toast. */
@@ -84,6 +95,7 @@ export function useEditorFile({
   const current = result && result.path === path ? result : null;
   const file = current?.file ?? null;
   const failed = current?.failed ?? false;
+  const failedReason = current?.reason;
   const loading = isMarkdown && !current;
 
   // Fetch on path change; on refreshKey bump apply the dirty-aware policy
@@ -145,8 +157,10 @@ export function useEditorFile({
           cbRef.current.onLoaded(data, { refreshed: true, shaMoved });
           if (shaMoved) setJustUpdated(true);
         }
-      } catch {
-        if (!cancelled) setResult({ path, file: null, failed: true });
+      } catch (error) {
+        if (!cancelled) {
+          setResult({ path, file: null, failed: true, reason: reasonOf(error) });
+        }
       }
     })();
     return () => {
@@ -168,12 +182,12 @@ export function useEditorFile({
         cacheRef.current.set(path, data);
         setResult({ path, file: data, failed: false });
         cbRef.current.onLoaded(data, { refreshed: true, shaMoved: false });
-      } catch {
+      } catch (error) {
         // Keep showing the last good copy — the teacher loses nothing.
         setResult((prev) =>
           prev && prev.path === path
             ? { ...prev, failed: true }
-            : { path, file: null, failed: true },
+            : { path, file: null, failed: true, reason: reasonOf(error) },
         );
       } finally {
         setRefreshing(false);
@@ -211,6 +225,7 @@ export function useEditorFile({
   return {
     file,
     failed,
+    failedReason,
     loading,
     refreshing,
     justUpdated,

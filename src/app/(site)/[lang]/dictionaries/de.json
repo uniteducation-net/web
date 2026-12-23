@@ -86,6 +86,7 @@
       "submit": "Abonnieren",
       "success": "Fast geschafft — bitte bestätigen Sie Ihre Anmeldung über den Link in Ihrem Posteingang.",
       "error": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
+      "unavailable": "Die Newsletter-Anmeldung ist noch nicht freigeschaltet. Bitte schauen Sie bald wieder vorbei.",
       "agreePre": "Mit dem Absenden stimmen Sie unserer",
       "agreePost": " zu."
     }
@@ -173,6 +174,7 @@
       "subscribe": "Abonnieren",
       "success": "Fast geschafft — bitte bestätigen Sie Ihre Anmeldung über den Link in Ihrem Posteingang.",
       "error": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
+      "unavailable": "Die Newsletter-Anmeldung ist noch nicht freigeschaltet. Bitte schauen Sie bald wieder vorbei.",
       "disclaimer": "Jederzeit mit einem Klick abbestellbar.",
       "postsLabel": "Neueste Beiträge",
       "allPostsLabel": "Alle"

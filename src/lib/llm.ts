@@ -1,19 +1,20 @@
-// 13 — one entry point decides which model every AI call uses. Onboarding
-// (/api/chat) ALWAYS uses the gateway (anonymous users have no keys); the
-// workspace agent (/api/agent) resolves per session:
-//   openrouterKey → OpenRouter via an OpenAI-compatible factory (the key from
-//                   the PKCE flow is billed to the teacher's own account)
-//   byokKey       → the chosen provider's factory with their key
-//   else          → Vercel AI Gateway free tier ("AI on us")
-// Also owns the tiny curated model lists (Settings picker, 13 step 3) and the
-// friendly provider-error mapping (13 step 5) — provider error bodies never
-// reach the UI.
-// Plan: docs/plans/icm-workspace-plan/13-llm-provider.md
+// One place decides which model an AI call uses. Onboarding (/api/chat) always
+// uses the free tier (visitors have no keys); the workspace agent resolves per
+// session:
+//   openrouterKey → OpenRouter, billed to the teacher's own account
+//   byokKey       → the chosen provider with the teacher's key
+//   else          → the free tier ("AI on us"): the model named in AI_MODEL,
+//                   through Cloudflare's AI Gateway with logging off
+// Also owns the short model lists (Settings picker) and the wording of
+// provider errors: their own bodies never reach the page.
 
-import { gateway } from "@ai-sdk/gateway";
+// Server-only module — never import from client components.
+
+import { env } from "cloudflare:workers";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogle } from "@ai-sdk/google";
+import { createAI } from "agents/models/ai-sdk";
 import {
   APICallError,
   RetryError,
@@ -22,34 +23,38 @@ import {
 } from "ai";
 import type { ByokProvider, Session } from "./session";
 
-/** Cheapest capable Gateway model — same one the onboarding interview uses. */
-export const DEFAULT_MODEL = "google/gemini-2.5-flash";
-
-/** Hard output cap on the free tier (13 step 2) — interviews stay cheap. */
-export const GATEWAY_MAX_OUTPUT_TOKENS = 2_000;
+/** Hard output cap on the free tier — answers stay cheap. */
+export const FREE_TIER_MAX_OUTPUT_TOKENS = 2_000;
 
 export type ProviderKind = "openrouter" | "byok" | "gateway";
 
-/**
- * Curated cheap models per provider (13 step 3). The FIRST entry is the
- * default — the cheapest. Resist adding more. Gateway and OpenRouter share
- * the "vendor/model" id shape; BYOK ids are bare per provider.
- */
-export const GATEWAY_MODELS = [
-  "google/gemini-2.5-flash",
-  "openai/gpt-4o-mini",
-  "anthropic/claude-haiku-4.5",
-] as const;
+/** Short lists of low-cost models; the first entry is the default. */
 export const OPENROUTER_MODELS = [
-  "openai/gpt-4o-mini",
-  "google/gemini-2.5-flash",
-  "anthropic/claude-haiku-4.5",
+  "openai/gpt-5.6-luna",
+  "google/gemini-3.5-flash-lite",
+  "anthropic/claude-haiku-5.5",
 ] as const;
 export const BYOK_MODELS: Record<ByokProvider, readonly string[]> = {
-  openai: ["gpt-4o-mini", "gpt-4.1-mini"],
-  anthropic: ["claude-haiku-4-5", "claude-sonnet-4-5"],
-  google: ["gemini-2.5-flash", "gemini-2.5-flash-lite"],
+  openai: ["gpt-5.6-luna", "gpt-5.6-terra"],
+  anthropic: ["claude-haiku-5-5", "claude-sonnet-5-6"],
+  google: ["gemini-3.5-flash-lite", "gemini-3.8-flash"],
 };
+
+/** False when the Worker runs without the AI binding. */
+export const isFreeAIAvailable = () => Boolean(env.AI && env.AI_MODEL);
+
+/** The free tier's model. */
+export function freeModel(): LanguageModel {
+  const ai = createAI({
+    binding: env.AI,
+    id: env.AI_GATEWAY_ID,
+    collectLog: false,
+  });
+  // A thinking model would spend the short output limits on its thoughts.
+  return env.AI_MODEL.startsWith("@cf/")
+    ? ai(env.AI_MODEL, { chatTemplateKwargs: { enable_thinking: false } })
+    : ai(env.AI_MODEL);
+}
 
 /** Which provider a session's agent calls will actually use. */
 export function activeProvider(session: Session): ProviderKind {
@@ -64,7 +69,7 @@ export function modelOptionsFor(session: Session): readonly string[] {
   if (provider === "byok") {
     return BYOK_MODELS[session.byokProvider ?? "openai"];
   }
-  return provider === "openrouter" ? OPENROUTER_MODELS : GATEWAY_MODELS;
+  return provider === "openrouter" ? OPENROUTER_MODELS : [env.AI_MODEL];
 }
 
 /** The effective model id: the session's choice if still curated, else the
@@ -77,8 +82,8 @@ export function resolveModelId(session: Session): string {
 }
 
 /**
- * Resolve the model for a workspace request. Falls through to the Vercel AI
- * Gateway free tier ("AI on us") when the session carries no keys.
+ * Resolve the model for a workspace request. Falls through to the free
+ * tier when the session carries no keys.
  */
 export function resolveModel(session: Session): LanguageModel {
   const modelId = resolveModelId(session);
@@ -104,7 +109,7 @@ export function resolveModel(session: Session): LanguageModel {
     }
   }
 
-  return gateway(modelId);
+  return freeModel();
 }
 
 function statusCodeOf(error: unknown): number | undefined {
@@ -116,16 +121,24 @@ function statusCodeOf(error: unknown): number | undefined {
 }
 
 /**
- * 13 step 5 — map provider errors to friendly one-liners. Never leak provider
- * error bodies (they can echo request payloads, key fragments, quota URLs).
+ * Friendly one-liners for provider errors. Never pass on their bodies: they
+ * can repeat the request, parts of a key or quota links.
  */
-export function friendlyProviderError(error: unknown): string {
+export function friendlyProviderError(
+  error: unknown,
+  provider: ProviderKind,
+): string {
   const status = statusCodeOf(error);
-  if (status === 401 || status === 403) {
+  console.error("ai call failed:", {
+    provider,
+    status,
+    name: error instanceof Error ? error.name : typeof error,
+  });
+  if (provider !== "gateway" && (status === 401 || status === 403)) {
     return "Your key seems invalid — update it in Settings.";
   }
   if (status === 429) {
-    return "Rate limited — try again in a moment.";
+    return "The assistant is busy — try again in a moment.";
   }
-  return "Something went wrong with the AI provider — please try again.";
+  return "The assistant couldn't answer just now — please try again.";
 }

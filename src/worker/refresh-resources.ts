@@ -58,10 +58,7 @@ export async function refreshResources(bucket: R2Bucket): Promise<void> {
   const current = await bucket.head(SNAPSHOT_KEY);
   const icmIsCurrent = current?.customMetadata?.icm === ICM_COMMIT;
 
-  const res = await githubFetch(
-    ARCHIVE_URL,
-    current?.customMetadata?.archive,
-  );
+  const res = await githubFetch(ARCHIVE_URL, current?.customMetadata?.archive);
   if (res.status === 304 && icmIsCurrent) return;
 
   let archive: string;

@@ -23,6 +23,7 @@ interface UpdatesNewsletterProps {
   subscribeLabel: string;
   successLabel: string;
   errorLabel: string;
+  unavailableLabel: string;
   disclaimer: string;
   postsLabel: string;
   allPostsLabel: string;
@@ -42,6 +43,7 @@ const UpdatesNewsletter = ({
   subscribeLabel,
   successLabel,
   errorLabel,
+  unavailableLabel,
   disclaimer,
   postsLabel,
   allPostsLabel,
@@ -73,6 +75,7 @@ const UpdatesNewsletter = ({
                 submitLabel={subscribeLabel}
                 successLabel={successLabel}
                 errorLabel={errorLabel}
+                unavailableLabel={unavailableLabel}
               />
 
               <p className="text-xs text-muted-foreground">{disclaimer}</p>

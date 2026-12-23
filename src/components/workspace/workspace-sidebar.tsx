@@ -34,6 +34,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { postJson } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { FileTree } from "./file-tree";
 
@@ -71,9 +72,9 @@ function repoUrl(repo: SessionRepo): string {
 /** 09 step 4: unpair = clear our session cookie, wipe local drafts, back to onboarding. */
 async function logout(router: ReturnType<typeof useRouter>) {
   try {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await postJson("/api/auth/logout", {});
   } catch {
-    // offline — clear locally anyway; the cookie dies with the session
+    // offline — clear locally anyway
   }
   try {
     localStorage.clear();

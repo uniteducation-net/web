@@ -9,13 +9,11 @@
 // explainer instead of poisoning session.installationId.
 
 import { NextRequest, NextResponse } from "next/server";
-import {
-  GITHUB_API_VERSION,
-  isPersonalInstallation,
-  type UserInstallation,
-} from "@/lib/github";
+import { connectProblem } from "@/lib/auth-redirect";
+import { getUserInstallations, isPersonalInstallation } from "@/lib/github";
 import {
   AUTH_NEXT_COOKIE,
+  EXPIRED_COOKIE,
   getSession,
   getValidUserToken,
   sanitizeNext,
@@ -23,18 +21,11 @@ import {
   unsealAuthNext,
 } from "@/lib/session";
 
-type InstallationsResponse = {
-  installations: UserInstallation[];
-};
-
 export async function GET(request: NextRequest) {
   const raw = request.nextUrl.searchParams.get("installation_id");
   const installationId = raw ? Number.parseInt(raw, 10) : NaN;
   if (!Number.isFinite(installationId)) {
-    return NextResponse.json(
-      { error: "Missing or invalid installation_id." },
-      { status: 400 },
-    );
+    return connectProblem(request, "failed");
   }
 
   const session = await getSession();
@@ -45,36 +36,18 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const userToken = await getValidUserToken();
+  const userToken = await getValidUserToken().catch(() => null);
   if (!userToken) {
     return NextResponse.redirect(
       new URL("/api/auth/github", request.nextUrl.origin),
     );
   }
 
-  const res = await fetch("https://api.github.com/user/installations", {
-    headers: {
-      Authorization: `Bearer ${userToken}`,
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": GITHUB_API_VERSION,
-    },
-    cache: "no-store",
-  });
-  if (!res.ok) {
-    return NextResponse.json(
-      { error: "Failed to verify installation." },
-      { status: 502 },
-    );
-  }
-  const { installations } = (await res.json()) as InstallationsResponse;
+  const installations = await getUserInstallations(userToken).catch(() => null);
+  if (!installations) return connectProblem(request, "failed");
   const installation = installations.find((i) => i.id === installationId);
-  if (!installation) {
-    // The installation does not belong to the session user — reject it.
-    return NextResponse.json(
-      { error: "Installation does not belong to this account." },
-      { status: 403 },
-    );
-  }
+  // Not among this person's installations: reject it.
+  if (!installation) return connectProblem(request, "failed");
 
   // Consume `next` up front — every branch below redirects.
   const rawNext = request.cookies.get(AUTH_NEXT_COOKIE)?.value;
@@ -84,13 +57,8 @@ export async function GET(request: NextRequest) {
     // Installed on an org (or another account) the teacher admins — binding
     // it would poison session.installationId. Send them to the explainer,
     // which offers a retry that lands back on the install screen.
-    const response = NextResponse.redirect(
-      new URL(
-        "/workspace/auth-complete?connect=wrong-account",
-        request.nextUrl.origin,
-      ),
-    );
-    response.cookies.delete(AUTH_NEXT_COOKIE);
+    const response = connectProblem(request, "wrong-account");
+    response.cookies.set(AUTH_NEXT_COOKIE, "", EXPIRED_COOKIE);
     return response;
   }
 
@@ -107,6 +75,6 @@ export async function GET(request: NextRequest) {
   const response = NextResponse.redirect(
     new URL(sanitizeNext(sealedNext), request.nextUrl.origin),
   );
-  response.cookies.delete(AUTH_NEXT_COOKIE);
+  response.cookies.set(AUTH_NEXT_COOKIE, "", EXPIRED_COOKIE);
   return response;
 }

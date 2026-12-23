@@ -1,17 +1,16 @@
-// Logout: clear OUR encrypted session cookie.
-// NOTE: this only clears our cookie. Teachers who want to fully revoke access
-// uninstall / revoke the app in GitHub → Settings → Applications → GitHub Apps
-// (https://github.com/settings/installations). The UI links there (12).
-// Plan: 02-auth.md step 5.
+// Logout: ends the session on the server and clears the cookie. With
+// { "everywhere": true } it ends this person's sessions on every device.
+// The GitHub App stays installed; the UI links to GitHub's own settings for
+// that (https://github.com/settings/installations).
 
-import { NextResponse } from "next/server";
-import { clearSession } from "@/lib/session";
-import { isBotRequest } from "@/lib/botid";
+import { signOut } from "@/lib/session";
+import { readJson } from "@/lib/read-json";
+import { guardRequest } from "@/lib/request-guard";
 
-export async function POST() {
-  if (await isBotRequest()) {
-    return NextResponse.json({ error: "access_denied" }, { status: 403 });
-  }
-  await clearSession();
-  return NextResponse.json({ ok: true });
+export async function POST(request: Request) {
+  const refused = await guardRequest(request, { route: "logout", rate: "normal" });
+  if (refused) return refused;
+  const body = (await readJson(request, 1_000)) as { everywhere?: unknown } | null;
+  await signOut({ everywhere: body?.everywhere === true });
+  return Response.json({ ok: true });
 }

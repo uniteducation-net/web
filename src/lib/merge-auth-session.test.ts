@@ -19,6 +19,8 @@ const auth: AuthSessionFields = {
 };
 
 const existing: Session = {
+  sid: "session-1",
+  signedInAt: 1,
   user: { login: "teacher", name: "Teacher", avatarUrl: "https://x" },
   userToken: "old-token",
   userTokenExpiresAt: 111,

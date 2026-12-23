@@ -21,6 +21,7 @@ import {
   fetchAuthStatus,
   openAuthPopup,
 } from "@/lib/auth-popup";
+import { splitFrontmatter } from "@/lib/frontmatter";
 import { cn } from "@/lib/utils";
 import { EditorConflictBanner } from "./editor-conflict-banner";
 import { EditorHeader } from "./editor-header";
@@ -101,7 +102,7 @@ export function WorkspaceEditor({
   const applyExternal = (data: FileData) => {
     const ed = editorInstanceRef.current;
     if (!ed) return;
-    ed.commands.setContent(data.content, { contentType: "markdown" });
+    ed.commands.setContent(splitFrontmatter(data.content).body, { contentType: "markdown" });
     baselineRef.current = normalizeMarkdown(ed.getMarkdown());
     dirtyRef.current = false;
     setDirty(false);
@@ -144,6 +145,7 @@ export function WorkspaceEditor({
   const {
     file,
     failed,
+    failedReason,
     loading,
     refreshing,
     justUpdated,
@@ -192,7 +194,7 @@ export function WorkspaceEditor({
     savingRef.current = true;
     setSaving(true);
     try {
-      const markdown = ed.getMarkdown();
+      const markdown = splitFrontmatter(file.content).header + ed.getMarkdown();
       // Two attempts: a 401 opens the reconnect popup once, then the write
       // retries with the same in-memory buffer — nothing is lost.
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -210,7 +212,7 @@ export function WorkspaceEditor({
           return false;
         }
         markSaved({ path: file.path, content: markdown, sha: res.sha });
-        baselineRef.current = normalizeMarkdown(markdown);
+        baselineRef.current = normalizeMarkdown(ed.getMarkdown());
         dirtyRef.current = false;
         setDirty(false);
         setConflict(null);
@@ -281,10 +283,10 @@ export function WorkspaceEditor({
 
   const handleSaveAnyway = async () => {
     const ed = editorInstanceRef.current;
-    if (!ed) return;
+    if (!ed || !file) return;
     setConflictBusy(true);
     try {
-      const markdown = ed.getMarkdown();
+      const markdown = splitFrontmatter(file.content).header + ed.getMarkdown();
       // Two attempts: a 401 (read OR write) opens the reconnect popup once.
       for (let attempt = 0; attempt < 2; attempt++) {
         // Re-read purely for the fresh sha, then overwrite the remote change.
@@ -300,7 +302,7 @@ export function WorkspaceEditor({
         }
         if (res === "sha_mismatch") return; // raced again — keep the banner up
         markSaved({ path, content: markdown, sha: res.sha });
-        baselineRef.current = normalizeMarkdown(markdown);
+        baselineRef.current = normalizeMarkdown(ed.getMarkdown());
         dirtyRef.current = false;
         setDirty(false);
         setConflict(null);
@@ -339,13 +341,17 @@ export function WorkspaceEditor({
       ) : loading ? (
         <EditorSkeleton />
       ) : failed && !file ? (
-        <EditorErrorCard onRetry={refresh} githubUrl={githubUrl} />
+        <EditorErrorCard
+          onRetry={refresh}
+          githubUrl={githubUrl}
+          reason={failedReason}
+        />
       ) : file ? (
         // key={path} remounts per file — no cross-file state bleed, and the
         // fresh mount parses initialMarkdown once.
         <TiptapEditor
           key={path}
-          initialMarkdown={file.content}
+          initialMarkdown={splitFrontmatter(file.content).body}
           onBaseline={(md) => {
             baselineRef.current = normalizeMarkdown(md);
             dirtyRef.current = false;

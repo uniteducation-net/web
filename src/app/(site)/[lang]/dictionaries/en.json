@@ -86,6 +86,7 @@
       "submit": "Subscribe",
       "success": "Almost there — check your inbox to confirm your subscription.",
       "error": "Something went wrong. Please try again.",
+      "unavailable": "Newsletter sign-up isn't open yet. Please come back soon.",
       "agreePre": "By submitting, you agree to our",
       "agreePost": ""
     }
@@ -173,6 +174,7 @@
       "subscribe": "Subscribe",
       "success": "Almost there — check your inbox to confirm your subscription.",
       "error": "Something went wrong. Please try again.",
+      "unavailable": "Newsletter sign-up isn't open yet. Please come back soon.",
       "disclaimer": "Unsubscribe any time.",
       "postsLabel": "Latest posts",
       "allPostsLabel": "All"

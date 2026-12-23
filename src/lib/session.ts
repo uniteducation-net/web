@@ -1,17 +1,42 @@
-// The entire "user system": an encrypted httpOnly cookie holding the GitHub
-// user identity, user access token + refresh token, app installation id, and
-// the connected workspace repo. No database — the user's GitHub repo is state.
-// Plan: docs/plans/icm-workspace-plan/02-auth.md
+// Who is signed in: an encrypted httpOnly cookie holding the GitHub identity,
+// the user access + refresh token, the app installation id and the connected
+// workspace repo. The teacher's repo is the state; the server only keeps a
+// list of live session ids per login (SessionRegistry), so that a session can
+// be ended for good. A session ends 30 days after signing in at the latest.
 
 // Server-only module — never import from client components.
 
+import { exports } from "cloudflare:workers";
 import { cookies } from "next/headers";
-import { EncryptJWT, SignJWT, jwtDecrypt, jwtVerify } from "jose";
+import { EncryptJWT, jwtDecrypt } from "jose";
+import { euObject } from "./eu-object";
+import {
+  pseudonym,
+  requireEnv,
+  secretKey,
+  signToken,
+  verifyToken,
+} from "./server-key";
 
-export const SESSION_COOKIE = "session";
+/** `__Host-`: only this exact host can set or read it, over https only. */
+export const SESSION_COOKIE = "__Host-session";
 /** Short-lived cookie carrying { state, verifier, next } through the OAuth bounce. */
-export const OAUTH_STATE_COOKIE = "oauth_state";
+export const OAUTH_STATE_COOKIE = "__Host-oauth-state";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
+
+const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+/** What every cookie of ours has in common. */
+export const COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: true,
+  sameSite: "lax",
+  path: "/",
+} as const;
+
+/** Browsers only accept the removal of a `__Host-` cookie with the same
+ *  attributes it was set with. */
+export const EXPIRED_COOKIE = { ...COOKIE_OPTIONS, maxAge: 0 } as const;
 
 export type SessionUser = {
   login: string;
@@ -28,6 +53,10 @@ export type SessionRepo = {
 export type ByokProvider = "openai" | "anthropic" | "google";
 
 export type Session = {
+  /** Listed in the SessionRegistry while the session is live. */
+  sid: string;
+  /** Epoch seconds of the last sign-in; the session ends 30 days later. */
+  signedInAt: number;
   user: SessionUser;
   userToken: string;
   /** Epoch seconds at which `userToken` expires (GitHub: 8h after issue). */
@@ -36,7 +65,7 @@ export type Session = {
   installationId?: number;
   repo?: SessionRepo;
   /** AI provider choice (12/13). Presence activates the provider — resolution
-   *  order (openrouterKey → byokKey → gateway free tier) lives in lib/llm.ts.
+   *  order (openrouterKey → byokKey → free tier) lives in lib/llm.ts.
    *  Keys live ONLY in this encrypted cookie; never logged, never returned to
    *  the client beyond the last 4 characters. */
   byokProvider?: ByokProvider;
@@ -48,60 +77,83 @@ export type Session = {
   model?: string;
 };
 
-export function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(
-      `Missing required environment variable ${name}. See docs/plans/icm-workspace-plan/01-setup.md.`,
-    );
-  }
-  return value;
+async function registryOf(login: string) {
+  const name = await pseudonym(`sessions:${login.toLowerCase()}`);
+  return euObject(exports.SessionRegistry, name);
 }
 
-function sessionKey(): Uint8Array {
-  const secret = requireEnv("SESSION_SECRET"); // 32-byte hex (openssl rand -hex 32)
-  return new Uint8Array(Buffer.from(secret, "hex"));
-}
-
-async function encryptSession(data: Session): Promise<string> {
-  return new EncryptJWT({ ...data })
-    .setProtectedHeader({ alg: "dir", enc: "A256GCM" })
-    .setIssuedAt()
-    .setExpirationTime(`${SESSION_MAX_AGE}s`)
-    .encrypt(sessionKey());
-}
-
-/** Server-only. Returns the decrypted session, or null if absent/invalid/expired. */
+/** The session, or null when there is none or it has ended. */
 export async function getSession(): Promise<Session | null> {
-  const cookieStore = await cookies();
-  const raw = cookieStore.get(SESSION_COOKIE)?.value;
+  const raw = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!raw) return null;
+  let session: Session;
   try {
-    const { payload } = await jwtDecrypt(raw, sessionKey());
+    const { payload } = await jwtDecrypt(raw, secretKey());
     const { iat: _iat, exp: _exp, ...data } = payload;
-    return data as unknown as Session;
+    session = data as unknown as Session;
   } catch {
     return null;
   }
+  if (!session.sid || !session.user?.login) return null;
+  const registry = await registryOf(session.user.login);
+  return (await registry.isLive(session.sid)) ? session : null;
 }
 
-/** Encrypt and persist the session cookie. Only callable where cookies can be
- *  set (Route Handlers / Server Functions) — not during Server Component render. */
+/** Encrypt and store the session cookie. Its end stays where signing in put
+ *  it. Only callable where cookies can be set (Route Handlers), not while a
+ *  Server Component renders. */
 export async function setSession(data: Session): Promise<void> {
-  const jwt = await encryptSession(data);
-  const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE, jwt, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: SESSION_MAX_AGE,
+  const expires = data.signedInAt + SESSION_MAX_AGE;
+  const jwt = await new EncryptJWT({ ...data })
+    .setProtectedHeader({ alg: "dir", enc: "A256GCM" })
+    .setIssuedAt()
+    .setExpirationTime(expires)
+    .encrypt(secretKey());
+  (await cookies()).set(SESSION_COOKIE, jwt, {
+    ...COOKIE_OPTIONS,
+    maxAge: Math.max(0, expires - nowSeconds()),
   });
 }
 
-export async function clearSession(): Promise<void> {
-  const cookieStore = await cookies();
-  cookieStore.delete(SESSION_COOKIE);
+/** Sign in: merge the fresh GitHub identity into the existing session (or
+ *  start a new one) and list it as live for another 30 days. */
+export async function signIn(auth: AuthSessionFields): Promise<void> {
+  const existing = await getSession();
+  const merged = mergeAuthSession(existing, auth);
+  if (existing && existing.user.login !== auth.user.login) {
+    // Another account in the same browser: the first session ends here.
+    await (await registryOf(existing.user.login)).close(existing.sid);
+  }
+  const session: Session = {
+    ...merged,
+    sid: merged.sid ?? crypto.randomUUID(),
+    signedInAt: nowSeconds(),
+  };
+  const registry = await registryOf(session.user.login);
+  await registry.open(session.sid, session.signedInAt + SESSION_MAX_AGE);
+  await setSession(session);
+}
+
+/** Sign out: ends the session on the server, then removes the cookie.
+ *  `everywhere` also ends this person's sessions on other devices. */
+export async function signOut({ everywhere = false } = {}): Promise<void> {
+  const session = await getSession();
+  if (session) {
+    const registry = await registryOf(session.user.login);
+    await (everywhere ? registry.closeAll() : registry.close(session.sid));
+  }
+  (await cookies()).set(SESSION_COOKIE, "", EXPIRED_COOKIE);
+}
+
+/** Signing in needs the GitHub App's five values on the Worker. */
+export function isSignInConfigured(): boolean {
+  return [
+    "GITHUB_APP_ID",
+    "GITHUB_APP_SLUG",
+    "GITHUB_APP_PRIVATE_KEY",
+    "GITHUB_CLIENT_ID",
+    "GITHUB_CLIENT_SECRET",
+  ].every((name) => Boolean(process.env[name]));
 }
 
 // ---------------------------------------------------------------------------
@@ -121,6 +173,9 @@ export type AuthSessionFields = {
   installationId?: number;
 };
 
+type MergedSession = Omit<Session, "sid" | "signedInAt"> &
+  Partial<Pick<Session, "sid" | "signedInAt">>;
+
 /**
  * Merge fresh auth fields into the existing session. Same GitHub login →
  * preserve everything else (`repo`, BYOK keys, model choice). Different login
@@ -130,11 +185,11 @@ export type AuthSessionFields = {
 export function mergeAuthSession(
   existing: Session | null,
   auth: AuthSessionFields,
-): Session {
+): MergedSession {
   if (!existing || existing.user.login !== auth.user.login) {
     return { ...auth };
   }
-  const merged: Session = { ...existing, ...auth };
+  const merged: MergedSession = { ...existing, ...auth };
   if (!auth.installationId) {
     // No personal installation found this leg — a real uninstall must not
     // leave a stale id behind. `repo` is kept: the workspace still exists
@@ -158,7 +213,8 @@ export type OAuthStatePayload = {
   next: string;
 };
 
-const OAUTH_STATE_MAX_AGE_S = 60 * 30; // 30 min — matches the cookie maxAge
+// 30 min: signing up for GitHub and confirming the email takes a while.
+export const OAUTH_STATE_MAX_AGE = 60 * 30;
 
 /** Only allow same-site paths — never an open redirect. Applied when the
  *  flow starts AND again in the callback (defense in depth). Resolved with
@@ -181,32 +237,22 @@ export function sanitizeNext(next: string | null | undefined): string {
   }
 }
 
-export async function sealOAuthState(data: OAuthStatePayload): Promise<string> {
-  return new SignJWT({ ...data })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime(`${OAUTH_STATE_MAX_AGE_S}s`)
-    .sign(sessionKey());
+export function sealOAuthState(data: OAuthStatePayload): Promise<string> {
+  return signToken("oauth-state", { ...data }, OAUTH_STATE_MAX_AGE);
 }
 
 /** Returns the verified payload, or null if absent/invalid/expired. */
 export async function unsealOAuthState(
   raw: string,
 ): Promise<OAuthStatePayload | null> {
-  try {
-    const { payload } = await jwtVerify(raw, sessionKey());
-    const { state, verifier, next } = payload;
-    if (
-      typeof state !== "string" ||
-      typeof verifier !== "string" ||
-      typeof next !== "string"
-    ) {
-      return null;
-    }
-    return { state, verifier, next };
-  } catch {
-    return null;
-  }
+  const payload = await verifyToken("oauth-state", raw);
+  if (!payload) return null;
+  const { state, verifier, next } = payload;
+  return typeof state === "string" &&
+    typeof verifier === "string" &&
+    typeof next === "string"
+    ? { state, verifier, next }
+    : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -219,26 +265,18 @@ export async function unsealOAuthState(
 // install happens mid-flow.
 // ---------------------------------------------------------------------------
 
-export const AUTH_NEXT_COOKIE = "auth_next";
+export const AUTH_NEXT_COOKIE = "__Host-auth-next";
 export const AUTH_NEXT_MAX_AGE = 60 * 10; // 10 min — one install round-trip
 
-export async function sealAuthNext(next: string): Promise<string> {
-  return new SignJWT({ next })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime(`${AUTH_NEXT_MAX_AGE}s`)
-    .sign(sessionKey());
+export function sealAuthNext(next: string): Promise<string> {
+  return signToken("auth-next", { next }, AUTH_NEXT_MAX_AGE);
 }
 
 /** Returns the verified `next`, or null if absent/invalid/expired. Callers
  *  must still run it through sanitizeNext (defense in depth). */
 export async function unsealAuthNext(raw: string): Promise<string | null> {
-  try {
-    const { payload } = await jwtVerify(raw, sessionKey());
-    return typeof payload.next === "string" ? payload.next : null;
-  } catch {
-    return null;
-  }
+  const payload = await verifyToken("auth-next", raw);
+  return typeof payload?.next === "string" ? payload.next : null;
 }
 
 type RefreshResponse = {
@@ -259,7 +297,7 @@ export async function getValidUserToken(): Promise<string | null> {
   const session = await getSession();
   if (!session) return null;
 
-  const now = Math.floor(Date.now() / 1000);
+  const now = nowSeconds();
   if (session.userTokenExpiresAt - now > 60) return session.userToken;
 
   const res = await fetch("https://github.com/login/oauth/access_token", {
@@ -275,8 +313,10 @@ export async function getValidUserToken(): Promise<string | null> {
       refresh_token: session.refreshToken,
     }),
     cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
   });
-  const data = (await res.json()) as RefreshResponse;
+  const data = (await res.json().catch(() => ({}))) as RefreshResponse;
+  if (res.status >= 500) throw new Error(`GitHub token refresh: ${res.status}`);
   if (!res.ok || !data.access_token || !data.refresh_token) {
     // Refresh token expired or revoked — treat as logged out.
     return null;

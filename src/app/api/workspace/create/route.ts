@@ -27,6 +27,7 @@ import {
 } from "@/lib/github";
 import { teacherProfileSchema } from "@/lib/onboarding";
 import {
+  START_HERE_TOKEN_ESTIMATE,
   buildProfileFiles,
   buildStartHereFallback,
   buildStepFiles,
@@ -36,19 +37,16 @@ import {
 import { STEP_FILE_PATH } from "@/lib/template-workspace";
 import { PROFILE_DIR, START_HERE_DIR, isValidPath } from "@/lib/workspace-paths";
 import { getResourcesIndex } from "@/lib/resources";
-import { evaluateProfile, pickResource } from "@/lib/evaluation";
-import { getIcmReference } from "@/lib/resources-graph";
 import {
-  FREE_TIER_DAILY_TOKEN_LIMIT,
-  addFairUseTokens,
-  getFairUse,
-} from "@/lib/fair-use";
-import { isBotRequest } from "@/lib/botid";
-
-// Repo creation + public-repo reads + a possible LLM pass + two commits can
-// outrun the default function budget on a cold start (99-known-issues #8;
-// Vercel Pro).
-export const maxDuration = 300;
+  EVALUATION_TOKEN_ESTIMATE,
+  evaluateProfile,
+  fallbackEvaluation,
+  pickResource,
+} from "@/lib/evaluation";
+import { getIcmReference } from "@/lib/resources-graph";
+import { allowanceForLogin, withinAllowance } from "@/lib/usage";
+import { readJson } from "@/lib/read-json";
+import { guardRequest } from "@/lib/request-guard";
 
 const PROFILE_COMMIT_MESSAGE = "Add teacher profile from onboarding";
 const START_HERE_COMMIT_MESSAGE = "Add your getting-started guide";
@@ -115,26 +113,27 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  // BotID after auth (no-op in local dev): unauthenticated traffic never
-  // triggers a check.
-  if (await isBotRequest()) {
-    return NextResponse.json({ error: "access_denied" }, { status: 403 });
-  }
+  const refused = await guardRequest(req, {
+    route: "create",
+    rate: "tight",
+    login: session.user.login,
+    human: true,
+  });
+  if (refused) return refused;
 
   // 2. Validate the onboarding profile + the optional template carry-over.
-  let body: { profile?: unknown; files?: unknown };
-  try {
-    body = (await req.json()) as { profile?: unknown; files?: unknown };
-  } catch {
-    return NextResponse.json({ error: "invalid_profile" }, { status: 400 });
-  }
+  const body = (await readJson(req, 2_000_000)) as {
+    profile?: unknown;
+    files?: unknown;
+  } | null;
   const parsed = teacherProfileSchema.safeParse(body?.profile);
   if (!parsed.success) {
     return NextResponse.json({ error: "invalid_profile" }, { status: 400 });
   }
   const profile = parsed.data;
+  const allowance = await allowanceForLogin(session.user.login);
   let provided: ReturnType<typeof splitTemplateFiles> | null = null;
-  if (body.files !== undefined) {
+  if (body?.files !== undefined) {
     const files = parseTemplateFiles(body.files);
     if (files === null) {
       return NextResponse.json({ error: "invalid_files" }, { status: 400 });
@@ -252,26 +251,17 @@ export async function POST(req: Request) {
           ? `${icm.skill}\n\n${icm.core}`.slice(0, 3000)
           : null;
 
-        // 8c. Fair-use gate: the LLM pass spends the NGO's free tier, so skip
-        // it once the teacher is over today's ceiling (or no key is set).
-        const fu = await getFairUse();
-        let usageTokens = 0;
-        if (
-          process.env.AI_GATEWAY_API_KEY &&
-          fu.tokens < FREE_TIER_DAILY_TOKEN_LIMIT
-        ) {
-          ({ files, usageTokens } = await generateStartHere(
-            profile,
-            resourceIndex,
-            icmExcerpt,
-          ));
-        } else {
-          files = buildStartHereFallback(profile, resourceIndex);
-        }
-
-        // 8d. Meter only real LLM spend (fallback returns usageTokens 0).
-        // Legal here — a plain JSON route can still set cookies.
-        if (usageTokens > 0) await addFairUseTokens(usageTokens);
+        // 8c. The model call counts against the teacher's daily allowance;
+        // without any left the guide is built without a model.
+        ({ files } = await withinAllowance(
+          allowance,
+          START_HERE_TOKEN_ESTIMATE,
+          () => generateStartHere(profile, resourceIndex, icmExcerpt),
+          () => ({
+            files: buildStartHereFallback(profile, resourceIndex),
+            usageTokens: 0,
+          }),
+        ));
       }
 
       // 8e. One commit: the two Start Here files + our readme replacing the
@@ -285,7 +275,7 @@ export async function POST(req: Request) {
       );
     }
 
-    // 9. 02-Step 1/ — Jev classifies the profile in the background and the
+    // 9. 02-Step 1/ — the profile is evaluated in the background and the
     // first step lands with the workspace: one resource, one small task.
     // Never blocks provisioning: unreachable library (null/[]) or a failed
     // evaluation simply skips or degrades the stage. Template carry-over
@@ -302,7 +292,12 @@ export async function POST(req: Request) {
       } else {
         const resourceIndex = await getResourcesIndex();
         if (resourceIndex && resourceIndex.length > 0) {
-          const evaluation = await evaluateProfile(profile);
+          const evaluation = await withinAllowance(
+            allowance,
+            EVALUATION_TOKEN_ESTIMATE,
+            () => evaluateProfile(profile),
+            fallbackEvaluation,
+          );
           const resource = pickResource(evaluation, resourceIndex);
           if (resource) {
             const stepFiles = await buildStepFiles({
@@ -318,10 +313,6 @@ export async function POST(req: Request) {
               stepFiles,
               STEP1_COMMIT_MESSAGE,
             );
-            // Meter the (tiny) Jev spend like the Start Here LLM pass.
-            if (evaluation.usageTokens > 0) {
-              await addFairUseTokens(evaluation.usageTokens);
-            }
           }
         }
       }

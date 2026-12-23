@@ -8,6 +8,9 @@ import {
 } from "../lib/security-headers";
 import { refreshResources } from "./refresh-resources";
 
+export { SessionRegistry } from "./session-registry";
+export { UsageCounter } from "./usage-counter";
+
 const MEDIA_CACHE = "public, max-age=86400, stale-while-revalidate=604800";
 
 export default {

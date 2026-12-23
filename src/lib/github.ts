@@ -12,15 +12,16 @@
 
 // Server-only module — never import from client components.
 
+import { createPrivateKey } from "node:crypto";
 import { App, Octokit, RequestError } from "octokit";
 import {
   getSession,
   getValidUserToken,
-  requireEnv,
   setSession,
   type Session,
   type SessionRepo,
 } from "./session";
+import { requireEnv } from "./server-key";
 
 /** Suggested repo name (exact case — findExistingWorkspace's prefix scan is
  *  case-sensitive). Teacher-facing name is always "UnitEd Workspace" —
@@ -34,10 +35,14 @@ export class GitHubRateLimitError extends Error {
   resetAt: number | null;
 
   constructor(resetAt: number | null) {
-    const when = resetAt
-      ? ` Try again after ${new Date(resetAt * 1000).toLocaleTimeString()}.`
-      : " Try again in a little while.";
-    super(`GitHub's rate limit is exhausted.${when}`);
+    // Minutes, not a clock time: the server doesn't know the reader's zone.
+    const minutes = resetAt
+      ? Math.max(1, Math.ceil((resetAt - Date.now() / 1000) / 60))
+      : null;
+    const when = minutes
+      ? `in about ${minutes} minute${minutes === 1 ? "" : "s"}`
+      : "in a little while";
+    super(`GitHub is asking us to slow down. Try again ${when}.`);
     this.name = "GitHubRateLimitError";
     this.resetAt = resetAt;
   }
@@ -63,27 +68,54 @@ export class GitHubReauthorizationError extends Error {
  *  only, and the new 451 trade-controls status is mapped in 07's route. */
 export const GITHUB_API_VERSION = "2026-03-10";
 
-/** Octokit constructor defaults carrying the version header — merged into
- *  every request the client makes. */
-const versionedRequest = {
-  request: { headers: { "X-GitHub-Api-Version": GITHUB_API_VERSION } },
+const USER_AGENT = "UnitEd-Workspace";
+const REQUEST_TIMEOUT_MS = 20_000;
+
+/**
+ * Every request to GitHub: with a time limit, and one more try for a read that
+ * failed on their side. Writes are never repeated, they might have worked.
+ */
+const githubFetch: typeof fetch = async (input, init) => {
+  const attempt = () =>
+    fetch(input, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  if ((init?.method ?? "GET").toUpperCase() !== "GET") return attempt();
+  const first = await attempt().catch(() => null);
+  if (first && first.status < 500) return first;
+  await first?.body?.cancel();
+  return attempt();
+};
+
+/** Octokit's own throttling waits out a rate limit, up to an hour with the
+ *  visitor's request open, so it is off: withGitHubGuard answers at once. */
+const clientDefaults = {
+  userAgent: USER_AGENT,
+  throttle: { enabled: false },
+  retry: { enabled: false },
+  request: {
+    fetch: githubFetch,
+    headers: { "X-GitHub-Api-Version": GITHUB_API_VERSION },
+  },
 } as const;
 
 /**
  * Rate-limit guard: wrap every GitHub call in this. On 403 with
  * X-RateLimit-Remaining: 0, surface a friendly error instead of silently
- * hanging or retry-looping into the ban. Exported for public-github.ts
- * (adjustments step 1), which turns GitHubRateLimitError into a cached null.
+ * hanging or retry-looping into the ban.
  */
-export async function withGitHubGuard<T>(call: () => Promise<T>): Promise<T> {
+async function withGitHubGuard<T>(call: () => Promise<T>): Promise<T> {
   try {
     return await call();
   } catch (err) {
     if (
       err instanceof RequestError &&
-      err.status === 403 &&
-      err.response?.headers["x-ratelimit-remaining"] === "0"
+      (err.status === 403 || err.status === 429) &&
+      (err.response?.headers["x-ratelimit-remaining"] === "0" ||
+        err.response?.headers["retry-after"])
     ) {
+      const retryAfter = Number(err.response.headers["retry-after"]);
+      if (retryAfter > 0) {
+        throw new GitHubRateLimitError(Date.now() / 1000 + retryAfter);
+      }
       const reset = err.response.headers["x-ratelimit-reset"];
       throw new GitHubRateLimitError(reset ? Number(reset) : null);
     }
@@ -112,24 +144,35 @@ export async function getUserOctokit(_session: Session): Promise<Octokit> {
     // Refresh token expired or revoked — treat as logged out.
     throw new Error("GitHub session expired — the user must re-authenticate.");
   }
-  return new Octokit({ auth: token, ...versionedRequest });
+  return new Octokit({ auth: token, ...clientDefaults });
 }
 
 // The App caches and auto-renews the 1h installation tokens internally, so
 // one module-level instance serves every request.
 let cachedApp: App | null = null;
 
+/**
+ * The key as GitHub hands it out (a .pem file), as it is or base64-encoded on
+ * one line. GitHub writes the older PKCS#1 form, the Workers runtime only
+ * signs with PKCS#8, so it is converted here.
+ */
+function appPrivateKey(value: string): string {
+  const pem = value.includes("-----BEGIN")
+    ? value.replaceAll("\\n", "\n")
+    : Buffer.from(value, "base64").toString("utf8");
+  return createPrivateKey(pem)
+    .export({ type: "pkcs8", format: "pem" })
+    .toString();
+}
+
 function getApp(): App {
   if (!cachedApp) {
-    const privateKey = Buffer.from(
-      requireEnv("GITHUB_APP_PRIVATE_KEY"), // .pem contents, base64-encoded single line
-      "base64",
-    ).toString("utf8");
+    const privateKey = appPrivateKey(requireEnv("GITHUB_APP_PRIVATE_KEY"));
     cachedApp = new App({
       appId: requireEnv("GITHUB_APP_ID"),
       privateKey,
-      // Every installation octokit the app mints inherits the version pin.
-      Octokit: Octokit.defaults(versionedRequest),
+      // Every installation octokit the app mints inherits these defaults.
+      Octokit: Octokit.defaults(clientDefaults),
     });
   }
   return cachedApp;
@@ -150,6 +193,38 @@ export async function getAppPermissions(): Promise<
 > {
   const { data } = await getApp().octokit.request("GET /app");
   return data?.permissions ?? {};
+}
+
+// ─── Who is signing in ───────────────────────────────────────────────────
+
+type GitHubIdentity = { login: string; name: string | null; avatar_url: string };
+
+async function asUser<T>(token: string, path: string): Promise<T | null> {
+  const response = await githubFetch(`https://api.github.com${path}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/vnd.github+json",
+      "User-Agent": USER_AGENT,
+      "X-GitHub-Api-Version": GITHUB_API_VERSION,
+    },
+    cache: "no-store",
+  });
+  return response.ok ? ((await response.json()) as T) : null;
+}
+
+/** The account a user token belongs to, or null when GitHub refuses it. */
+export const getTokenOwner = (token: string) =>
+  asUser<GitHubIdentity>(token, "/user");
+
+/** The app's installations this user can see, or null when GitHub refuses. */
+export async function getUserInstallations(
+  token: string,
+): Promise<UserInstallation[] | null> {
+  const data = await asUser<{ installations: UserInstallation[] }>(
+    token,
+    "/user/installations?per_page=100",
+  );
+  return data?.installations ?? null;
 }
 
 // ─── Repo creation ───────────────────────────────────────────────────────
@@ -499,6 +574,35 @@ export async function getTree(
     .sort((a, b) => a.path.localeCompare(b.path));
 }
 
+/** A file the workspace can't show or edit: too large, or not text. Opening
+ *  and saving it as text would destroy it, so it is refused on reading. */
+export class UnreadableFileError extends Error {
+  constructor(readonly reason: "too_large" | "not_text") {
+    super(
+      reason === "too_large"
+        ? "This file is too large to open here — you can still open it on GitHub."
+        : "This isn't a text file, so it can't be opened here — you can open it on GitHub.",
+    );
+    this.name = "UnreadableFileError";
+  }
+}
+
+const MAX_READABLE_BYTES = 5_000_000;
+
+/** UTF-8 text, or UnreadableFileError. Exported for unit tests. */
+export function decodeText(base64: string): string {
+  const bytes = Buffer.from(base64, "base64");
+  try {
+    // ignoreBOM keeps a leading mark in the text, so saving keeps it too.
+    const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+    const content = text.decode(bytes);
+    if (!content.includes("\0")) return content;
+  } catch {
+    // falls through: not UTF-8
+  }
+  throw new UnreadableFileError("not_text");
+}
+
 /**
  * Read a single file. Always keep the returned `sha` — it is required for
  * updates (writeFile).
@@ -516,10 +620,18 @@ export async function readFile(
   if (Array.isArray(data) || data.type !== "file") {
     throw new Error(`Not a file: ${path}`);
   }
-  return {
-    content: Buffer.from(data.content, "base64").toString("utf8"),
-    sha: data.sha,
-  };
+  if (data.size > MAX_READABLE_BYTES) throw new UnreadableFileError("too_large");
+  // Above 1 MB GitHub leaves `content` empty (encoding "none"). Taken at face
+  // value, the next save would wipe the file; the blob has the real content.
+  const encoded =
+    data.encoding === "base64"
+      ? data.content
+      : (
+          await withGitHubGuard(() =>
+            octokit.rest.git.getBlob({ owner, repo, file_sha: data.sha }),
+          )
+        ).data.content;
+  return { content: decodeText(encoded), sha: data.sha };
 }
 
 /**

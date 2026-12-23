@@ -48,6 +48,13 @@ export function describeCreateError(data: {
         message:
           "GitHub hasn't granted access to the new workspace yet — press the button again to retry.",
       };
+    case "human_check_required":
+    case "human_check_failed":
+    case "access_denied":
+      return {
+        message:
+          "The security check didn't work — please reload the page and try again.",
+      };
     default:
       return {
         message:

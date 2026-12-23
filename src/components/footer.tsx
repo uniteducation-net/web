@@ -65,6 +65,7 @@ interface FooterDict {
     submit: string;
     success: string;
     error: string;
+    unavailable: string;
     agreePre: string;
     agreePost: string;
   };
@@ -160,6 +161,7 @@ const Footer = ({ className, lang, dict }: FooterProps) => {
                 submitLabel={dict.newsletter.submit}
                 successLabel={dict.newsletter.success}
                 errorLabel={dict.newsletter.error}
+                unavailableLabel={dict.newsletter.unavailable}
               />
               <p className="mt-1 text-xs font-medium text-muted-foreground">
                 {dict.newsletter.agreePre}

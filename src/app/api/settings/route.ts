@@ -8,17 +8,14 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession, setSession, type Session } from "@/lib/session";
 import { GitHubRateLimitError, listAccessibleRepos } from "@/lib/github";
-import {
-  addFairUseTokens,
-  getFairUse,
-  FREE_TIER_DAILY_TOKEN_LIMIT,
-} from "@/lib/fair-use";
+import { FREE_TIER_DAILY_TOKEN_LIMIT, allowanceForLogin } from "@/lib/usage";
 import {
   activeProvider,
   modelOptionsFor,
   resolveModelId,
 } from "@/lib/llm";
-import { isBotRequest } from "@/lib/botid";
+import { readJson } from "@/lib/read-json";
+import { guardRequest } from "@/lib/request-guard";
 
 const postSchema = z.union([
   z.object({
@@ -35,7 +32,6 @@ const postSchema = z.union([
       name: z.string().min(1).max(100),
     }),
   }),
-  z.object({ usageTokens: z.number().int().min(0).max(1_000_000) }),
 ]);
 
 /**
@@ -45,14 +41,14 @@ const postSchema = z.union([
  * `model`/`modelOptions` feed the tiny curated picker (13 step 3).
  */
 async function settingsView(session: Session) {
-  const fairUse = await getFairUse();
+  const allowance = await allowanceForLogin(session.user.login);
   return {
     provider: activeProvider(session),
     byokProvider: session.byokKey ? (session.byokProvider ?? null) : null,
     byokKeyLast4: session.byokKey ? session.byokKey.slice(-4) : null,
     model: resolveModelId(session),
     modelOptions: modelOptionsFor(session),
-    fairUse: { tokens: fairUse.tokens, limit: FREE_TIER_DAILY_TOKEN_LIMIT },
+    fairUse: { tokens: await allowance.used(), limit: FREE_TIER_DAILY_TOKEN_LIMIT },
   };
 }
 
@@ -70,27 +66,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   }
 
-  // BotID after auth (no-op in local dev): unauthenticated traffic never
-  // triggers a check.
-  if (await isBotRequest()) {
-    return NextResponse.json({ error: "access_denied" }, { status: 403 });
-  }
+  const refused = await guardRequest(req, {
+    route: "settings",
+    rate: "normal",
+    login: session.user.login,
+  });
+  if (refused) return refused;
 
-  let body: z.infer<typeof postSchema>;
-  try {
-    body = postSchema.parse(await req.json());
-  } catch {
+  const parsed = postSchema.safeParse(await readJson(req, 10_000));
+  if (!parsed.success) {
     return NextResponse.json({ error: "bad_request" }, { status: 400 });
   }
-
-  if ("usageTokens" in body) {
-    // 12 step 6 — the agent reports its token usage (it streams, so it can't
-    // set cookies itself); the fair-use counter is the only state to update.
-    const fairUse = await addFairUseTokens(body.usageTokens);
-    return NextResponse.json({
-      fairUse: { tokens: fairUse.tokens, limit: FREE_TIER_DAILY_TOKEN_LIMIT },
-    });
-  }
+  const body = parsed.data;
 
   if ("repo" in body) {
     // 12 step 3 — switching workspace is just a cookie update: instant and

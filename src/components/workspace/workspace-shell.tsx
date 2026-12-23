@@ -19,6 +19,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { postJson } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { AgentPanel } from "./agent-panel";
 import { LeaveWorkspaceDialog } from "./editor/leave-workspace-dialog";
@@ -164,11 +165,7 @@ export function WorkspaceShell({ repo, user, className }: WorkspaceShellProps) {
         if (!res.ok) throw new Error(`openrouter exchange failed: ${res.status}`);
         const body = (await res.json()) as { key?: string };
         if (!body.key) throw new Error("openrouter exchange returned no key");
-        const save = await fetch("/api/settings", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ openrouterKey: body.key }),
-        });
+        const save = await postJson("/api/settings", { openrouterKey: body.key });
         if (!save.ok) throw new Error(`openrouter save failed: ${save.status}`);
       } catch {
         // Fall through: Settings opens either way — on failure the teacher

@@ -1,0 +1,209 @@
+import {
+  createWorkspace,
+  expect,
+  github,
+  interactive,
+  newLogin,
+  sessionCookie,
+  signIn,
+  test,
+} from "./support/test";
+
+test("interview, sign-in in the small window, workspace", async ({
+  page,
+  context,
+}) => {
+  const login = newLogin();
+  await page.goto("/workspace/start");
+  await interactive(page);
+  const input = page.getByPlaceholder("Type your answer…");
+  await input.fill("hello");
+  await input.press("Enter");
+  await expect(page.getByText("You said: hello")).toBeVisible();
+  await input.fill("that is all");
+  await input.press("Enter");
+  await expect(page.getByText("Thank you!")).toBeVisible();
+  await expect(page.getByText("village school")).toHaveCount(0); // hidden block
+
+  await github.signInAs(context, login);
+  await page.getByRole("link", { name: "Log in to save progress" }).click();
+  await expect(page.getByText(`@${login}`)).toBeVisible();
+
+  await page.getByRole("button", { name: "Go to workspace" }).click();
+  await page.waitForURL("**/workspace");
+  await expect(page.getByRole("heading", { name: "Assistant" })).toBeVisible();
+
+  expect(await github.readFile(login, "00-Profile/profile.md")).toContain(
+    "maths, village school",
+  );
+  // The decision model's category picked the resource from the library.
+  await page.getByRole("button", { name: "Step 1", exact: true }).click();
+  await expect(page.getByText("A short text about it.")).toBeVisible();
+});
+
+test("the assistant reads and writes files, and counts what it uses", async ({
+  page,
+}) => {
+  const login = newLogin();
+  await createWorkspace(page, login);
+  const input = page.getByPlaceholder("Ask about your workspace…");
+  await input.fill(
+    `call writeFile ${JSON.stringify({ path: "notes.md", content: "# Notes\n", message: "Add notes" })}`,
+  );
+  await input.press("Enter");
+  await expect(page.getByText("Tool said:")).toBeVisible();
+  expect(await github.readFile(login, "notes.md")).toBe("# Notes\n");
+  await expect(
+    page.getByRole("button", { name: "notes", exact: true }),
+  ).toBeVisible();
+
+  // Hidden paths stay out of reach.
+  await expect(input).toBeEnabled();
+  await input.fill(
+    `call writeFile ${JSON.stringify({ path: ".github/workflows/x.yml", content: "x", message: "x" })}`,
+  );
+  await input.press("Enter");
+  await expect(page.getByText(/Couldn't finish: Writing/)).toBeVisible();
+  expect(await github.readFile(login, ".github/workflows/x.yml")).toBeNull();
+
+  const settings = await page.evaluate(async () => {
+    const response = await fetch("/api/settings");
+    return (await response.json()) as { fairUse: { tokens: number } };
+  });
+  // Two answers of two steps each, plus creating the workspace.
+  expect(settings.fairUse.tokens).toBeGreaterThanOrEqual(4000);
+  expect(settings.fairUse.tokens).toBeLessThan(10_000);
+});
+
+test("the next step and the progress log land together", async ({ page }) => {
+  const login = newLogin();
+  await createWorkspace(page, login);
+  const input = page.getByPlaceholder("Ask about your workspace…");
+  await input.fill(
+    `call createNextStep ${JSON.stringify({ reflection: "went\nwell", nextGoal: "group work" })}`,
+  );
+  await input.press("Enter");
+  await expect(page.getByText("Tool said:")).toBeVisible();
+  const profile = await github.readFile(login, "00-Profile/profile.md");
+  expect(profile).toContain("- Last step: went well\n- Wants next: group work");
+  expect(profile).toContain("## Progress log");
+});
+
+test("saving keeps the header of a step file and refuses a stale copy", async ({
+  page,
+}) => {
+  const login = newLogin();
+  await createWorkspace(page, login);
+  await github.putFile(
+    login,
+    "02-lesson.md",
+    "---\ncategory: 1.3\nresource: a.md\n---\n\n# Lesson\n",
+  );
+  await page.reload();
+  await interactive(page);
+  await page.getByRole("button", { name: "02-lesson", exact: true }).click();
+  const editor = page.locator("[contenteditable=true]");
+  await expect(editor.getByRole("heading", { name: "Lesson" })).toBeVisible();
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type("Plan");
+  await page.keyboard.press("Control+s");
+  await expect
+    .poll(() => github.readFile(login, "02-lesson.md"))
+    .toContain("Plan");
+  expect(await github.readFile(login, "02-lesson.md")).toMatch(
+    /^---\ncategory: 1\.3\nresource: a\.md\n---\n\n# Lesson\n+Plan/,
+  );
+});
+
+test("a file over 1 MB keeps its content, other files are refused", async ({
+  page,
+}) => {
+  const login = newLogin();
+  await createWorkspace(page, login);
+  await github.putFile(
+    login,
+    "large.md",
+    `# Large\n${"word ".repeat(300_000)}`,
+  );
+  await github.putFile(
+    login,
+    "photo.md",
+    "iVBORw0KGgoAAAANSUhEUgAA/w==",
+    "base64",
+  );
+  const read = (path: string) =>
+    page.evaluate(async (path) => {
+      const response = await fetch(`/api/workspace/file?path=${path}`);
+      return {
+        status: response.status,
+        body: (await response.json()) as { content: string },
+      };
+    }, path);
+  const large = await read("large.md");
+  expect(large.status).toBe(200);
+  expect(large.body.content.length).toBeGreaterThan(1_400_000);
+  expect((await read("photo.md")).status).toBe(415);
+});
+
+test("a chat is saved with the visitor's time", async ({ page }) => {
+  const login = newLogin();
+  await createWorkspace(page, login);
+  const result = await page.evaluate(async () => {
+    const response = await fetch("/api/workspace/save-chat", {
+      method: "POST",
+      body: JSON.stringify({
+        localTime: "2026-01-02T03:04",
+        messages: [
+          { id: "1", role: "user" }, // no parts: used to break the save
+          { id: "2", role: "user", parts: [{ type: "text", text: "Hello" }] },
+        ],
+      }),
+    });
+    return {
+      status: response.status,
+      body: (await response.json()) as { path: string },
+    };
+  });
+  expect(result.status).toBe(200);
+  expect(result.body.path).toMatch(/^chats\/2026-01-02-0304-/);
+  expect(await github.readFile(login, result.body.path)).toContain(
+    "# Chat — 2026-01-02 03:04",
+  );
+});
+
+test("logging out ends the session, also for a copied cookie", async ({
+  page,
+  context,
+}) => {
+  const login = newLogin();
+  await signIn(page, login);
+  const copy = await sessionCookie(context);
+  expect(copy).toMatchObject({
+    httpOnly: true,
+    secure: true,
+    sameSite: "Lax",
+    path: "/",
+  });
+  const status = () =>
+    page.evaluate(() => fetch("/api/auth/status").then((r) => r.json()));
+  expect(await status()).toMatchObject({ authenticated: true });
+
+  await page.getByRole("button", { name: "Log out" }).click();
+  await page.getByRole("button", { name: "Confirm log out" }).click();
+  await expect(
+    page.getByRole("link", { name: "Log in to save progress" }),
+  ).toBeVisible();
+  expect(await sessionCookie(context)).toBeUndefined();
+
+  await context.addCookies([copy!]);
+  expect(await status()).toEqual({ authenticated: false });
+});
+
+test("signing in goes wrong in plain words", async ({ page }) => {
+  await page.goto("/api/auth/github");
+  await expect(page.getByText("You stopped at GitHub")).toBeVisible();
+
+  await page.goto("/api/auth/github/callback?code=x&state=y");
+  await expect(page.getByText("This sign-in took too long.")).toBeVisible();
+});

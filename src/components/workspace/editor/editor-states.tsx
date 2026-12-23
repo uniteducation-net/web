@@ -31,19 +31,21 @@ export function EditorSkeleton() {
 export function EditorErrorCard({
   onRetry,
   githubUrl,
+  reason,
 }: {
   onRetry(): void;
+  reason?: string;
   githubUrl?: string;
 }) {
   return (
     <CenteredCard>
       <FileWarning className="size-8 text-muted-foreground" />
       <p className="font-heading text-sm font-medium">
-        Couldn&apos;t load this file
+        {reason ? "This file can't be opened here" : "Couldn't load this file"}
       </p>
       <p className="text-sm text-muted-foreground">
-        It may have been moved or renamed — pick it again from the file tree
-        {githubUrl ? ", or read it on GitHub" : ""}.
+        {reason ??
+          `It may have been moved or renamed — pick it again from the file tree${githubUrl ? ", or read it on GitHub" : ""}.`}
       </p>
       <div className="flex gap-2">
         <Button variant="outline" size="sm" onClick={onRetry}>

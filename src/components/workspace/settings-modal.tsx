@@ -47,6 +47,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { postJson } from "@/lib/api-client";
 
 /** sessionStorage key for the PKCE verifier across the OpenRouter bounce —
  *  read by the workspace shell when the flow lands back on /workspace?code=… */
@@ -93,9 +94,9 @@ function initials(user: SessionUser): string {
     .toUpperCase();
 }
 
-async function logout(router: ReturnType<typeof useRouter>) {
+async function logout(router: ReturnType<typeof useRouter>, everywhere = false) {
   try {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await postJson("/api/auth/logout", { everywhere });
   } catch {
     // offline — clear locally anyway
   }
@@ -199,11 +200,7 @@ export function SettingsModal({
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/settings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      const res = await postJson("/api/settings", body);
       if (!res.ok) throw new Error(`settings save failed: ${res.status}`);
       const next = (await res.json()) as SettingsData;
       setData(next);
@@ -277,10 +274,8 @@ export function SettingsModal({
     setSwitching(true);
     setReposError(null);
     try {
-      const res = await fetch("/api/settings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ repo: { owner: target.owner, name: target.name } }),
+      const res = await postJson("/api/settings", {
+        repo: { owner: target.owner, name: target.name },
       });
       if (!res.ok) throw new Error(`repo switch failed: ${res.status}`);
       setPickerOpen(false);
@@ -519,7 +514,7 @@ export function SettingsModal({
               </Avatar>
               <span className="text-sm font-medium">@{user.login}</span>
             </div>
-            <div>
+            <div className="flex flex-wrap gap-2">
               <Button
                 variant="outline"
                 size="sm"
@@ -527,6 +522,13 @@ export function SettingsModal({
               >
                 <LogOut className="size-3.5" />
                 Unpair GitHub / Log out
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => logout(router, true)}
+              >
+                Log out on all devices
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">

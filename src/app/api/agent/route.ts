@@ -7,6 +7,7 @@
 // the tree (09) and preview (10).
 // Plan: docs/plans/icm-workspace-plan/11-agent-panel.md
 
+import { waitUntil } from "cloudflare:workers";
 import {
   convertToModelMessages,
   createUIMessageStream,
@@ -20,143 +21,126 @@ import { getSession } from "@/lib/session";
 import {
   activeProvider,
   friendlyProviderError,
-  GATEWAY_MAX_OUTPUT_TOKENS,
+  FREE_TIER_MAX_OUTPUT_TOKENS,
+  isFreeAIAvailable,
   resolveModel,
 } from "@/lib/llm";
-import {
-  FREE_TIER_DAILY_TOKEN_LIMIT,
-  getFairUse,
-} from "@/lib/fair-use";
 import {
   AGENT_MAX_STEPS,
   AGENT_SYSTEM_PROMPT,
   createWorkspaceTools,
 } from "@/lib/agent";
 import type { AgentUIMessage } from "@/components/workspace/agent-chat";
-import { isBotRequest } from "@/lib/botid";
+import { readJson } from "@/lib/read-json";
+import { guardRequest } from "@/lib/request-guard";
 import { sanitizeUIMessages } from "@/lib/ui-message-guard";
-
-// The multi-step tool loop (up to AGENT_MAX_STEPS read→edit→write rounds)
-// can outrun the default function budget (99-known-issues #8; Vercel Pro).
-export const maxDuration = 300;
+import { allowanceForLogin } from "@/lib/usage";
 
 // Per-request size guards. Message count matches /api/workspace/save-chat
-// (500). Characters: the free tier ("AI on us", our key) gets save-chat's
-// 500k plus headroom for the next turn; BYOK/OpenRouter sessions spend their
-// own keys, so they only stay under Vercel's 4.5 MB request-body limit.
+// (500). The free tier gets save-chat's 500k characters plus headroom for the
+// next turn; sessions with their own key spend their own money.
 const MAX_AGENT_MESSAGES = 500;
-const MAX_GATEWAY_INPUT_CHARS = 600_000;
+const MAX_FREE_INPUT_CHARS = 600_000;
 const MAX_OWN_KEY_INPUT_CHARS = 3_000_000;
+const MAX_BODY_BYTES = 8_000_000;
+
+const refuse = (status: number, error: string, message: string) =>
+  Response.json({ error, message }, { status });
+
+/** A readable line inside the chat; the conversation stays intact. */
+function answerWithNote(errorText: string): Response {
+  const stream = createUIMessageStream<AgentUIMessage>({
+    execute({ writer }) {
+      writer.write({ type: "error", errorText });
+    },
+  });
+  return createUIMessageStreamResponse({ stream });
+}
 
 export async function POST(req: Request) {
   const session = await getSession();
   if (!session) {
-    return Response.json({ error: "not_authenticated" }, { status: 401 });
+    return refuse(401, "not_authenticated", "You've been logged out — please log in again.");
   }
   if (!session.installationId || !session.repo) {
-    // The /workspace guard (04) normally prevents this state entirely.
-    return Response.json({ error: "no_workspace" }, { status: 409 });
+    // The /workspace guard normally prevents this state entirely.
+    return refuse(409, "no_workspace", "Your workspace isn't connected — please reload the page.");
   }
 
-  // BotID after auth (no-op in local dev): unauthenticated traffic never
-  // triggers a check.
-  if (await isBotRequest()) {
-    return Response.json({ error: "access_denied" }, { status: 403 });
-  }
+  const refused = await guardRequest(req, {
+    route: "agent",
+    rate: "normal",
+    login: session.user.login,
+  });
+  if (refused) return refused;
 
-  // 13 — provider resolution. BYOK/OpenRouter sessions spend their own keys;
-  // the gateway free tier ("AI on us") is the only path that needs our key
-  // and the fair-use guard.
-  const onGateway = activeProvider(session) === "gateway";
-  if (onGateway && !process.env.AI_GATEWAY_API_KEY) {
-    return Response.json(
-      {
-        error:
-          "The assistant is not configured yet: AI_GATEWAY_API_KEY is missing. See docs/plans/icm-workspace-plan/01-setup.md.",
-      },
-      { status: 503 },
+  // Sessions with their own key spend their own money; only the free tier
+  // needs our AI and counts against the daily allowance.
+  const provider = activeProvider(session);
+  const free = provider === "gateway";
+  if (free && !isFreeAIAvailable()) {
+    return refuse(
+      503,
+      "ai_unavailable",
+      "The free assistant isn't available right now — try again later, or add your own key in Settings ⚙.",
     );
   }
 
-  // 13 step 2 — daily free-tier ceiling, checked before the call. A friendly
-  // stream error (not an HTTP error) so the chat panel renders it inline and
-  // the conversation stays intact; Settings ⚙ is the way out.
-  if (onGateway) {
-    const fairUse = await getFairUse();
-    if (fairUse.tokens >= FREE_TIER_DAILY_TOKEN_LIMIT) {
-      const stream = createUIMessageStream<AgentUIMessage>({
-        execute({ writer }) {
-          writer.write({
-            type: "error",
-            errorText:
-              "Free daily limit reached — add your own key in Settings ⚙ to keep going.",
-          });
-        },
-      });
-      return createUIMessageStreamResponse({ stream });
-    }
+  const body = (await readJson(req, MAX_BODY_BYTES)) as {
+    messages?: AgentUIMessage[];
+  } | null;
+  if (!Array.isArray(body?.messages)) {
+    return refuse(400, "bad_request", "That message couldn't be read — please try again.");
+  }
+  // Drops client-supplied media URLs, forged tool approvals and system
+  // messages; real tool-call history is kept (lib/ui-message-guard.ts).
+  const messages = sanitizeUIMessages(body.messages);
+  if (messages.length === 0) {
+    return refuse(400, "bad_request", "That message couldn't be read — please try again.");
   }
 
-  let messages: AgentUIMessage[];
-  try {
-    const body = (await req.json()) as { messages?: AgentUIMessage[] };
-    if (!Array.isArray(body.messages)) throw new Error("messages missing");
-    // Drops client-supplied media URLs, forged tool approvals and system
-    // messages; real tool-call history is kept (lib/ui-message-guard.ts).
-    messages = sanitizeUIMessages(body.messages);
-  } catch {
-    return Response.json(
-      { error: "Bad request: expected { messages }." },
-      { status: 400 },
-    );
-  }
-
-  const maxInputChars = onGateway
-    ? MAX_GATEWAY_INPUT_CHARS
-    : MAX_OWN_KEY_INPUT_CHARS;
+  const size = JSON.stringify(messages).length;
   if (
     messages.length > MAX_AGENT_MESSAGES ||
-    JSON.stringify(messages).length > maxInputChars
+    size > (free ? MAX_FREE_INPUT_CHARS : MAX_OWN_KEY_INPUT_CHARS)
   ) {
-    // Same shape as the fair-use stop above: a stream error renders as a
-    // readable line in the panel (an HTTP error body would show as raw JSON).
-    const stream = createUIMessageStream<AgentUIMessage>({
-      execute({ writer }) {
-        writer.write({
-          type: "error",
-          errorText:
-            "This conversation has grown too long — start a new chat to keep going.",
-        });
-      },
-    });
-    return createUIMessageStreamResponse({ stream });
+    return answerWithNote(
+      "This conversation has grown too long — start a new chat to keep going.",
+    );
+  }
+
+  const allowance = await allowanceForLogin(session.user.login);
+  const meter = free
+    ? await allowance.open(
+        Math.ceil((size + AGENT_SYSTEM_PROMPT.length) / 4) +
+          FREE_TIER_MAX_OUTPUT_TOKENS,
+      )
+    : null;
+  if (free && !meter) {
+    return answerWithNote(
+      "Free daily limit reached — add your own key in Settings ⚙ to keep going.",
+    );
   }
 
   const { installationId, repo } = session;
+  const onError = (error: unknown) => friendlyProviderError(error, provider);
 
   const stream = createUIMessageStream<AgentUIMessage>({
-    // 13 step 5 — the same friendly mapping covers errors thrown inside
-    // execute (the merged model stream has its own onError below).
-    onError: friendlyProviderError,
+    onError,
     async execute({ writer }) {
-      // Background evaluations (Jev, inside createNextStep) spend the NGO's
-      // gateway key too — collected here and folded into the data-usage part.
-      let evalTokens = 0;
       const tools = createWorkspaceTools({
         installationId,
         owner: repo.owner,
         repo: repo.name,
-        // 11 step 5 — after a write lands in the repo, tell the client which
-        // paths changed. Transient: a signal, never part of the transcript.
+        allowance,
+        // After a write lands in the repo, tell the client which paths
+        // changed. Transient: a signal, never part of the transcript.
         onWrite: (path) => {
           writer.write({
             type: "data-files-changed",
             data: { paths: [path] },
             transient: true,
           });
-        },
-        onUsage: (tokens) => {
-          evalTokens += tokens;
         },
       });
 
@@ -169,40 +153,30 @@ export async function POST(req: Request) {
           ignoreIncompleteToolCalls: true,
         }),
         tools,
-        stopWhen: isStepCount(AGENT_MAX_STEPS),
-        // 13 step 2 — hard output cap on the free tier only; BYOK/OpenRouter
-        // spend is the teacher's own.
-        ...(onGateway ? { maxOutputTokens: GATEWAY_MAX_OUTPUT_TOKENS } : {}),
+        abortSignal: req.signal,
+        // Every step sends the whole conversation again, so the free tier also
+        // stops as soon as the allowance runs out.
+        stopWhen: [
+          isStepCount(AGENT_MAX_STEPS),
+          () => meter?.exhausted ?? false,
+        ],
+        ...(free ? { maxOutputTokens: FREE_TIER_MAX_OUTPUT_TOKENS } : {}),
+        ...(meter
+          ? {
+              onStepEnd: ({ usage }) => meter.add(usage.totalTokens),
+              onEnd: () => waitUntil(meter.close()),
+              onError: () => waitUntil(meter.close()),
+            }
+          : {}),
       });
 
       writer.merge(
         toUIMessageStream({
           stream: result.stream,
           tools,
-          // 13 step 5 — friendly one-liners; provider error bodies never
-          // reach the UI.
-          onError: friendlyProviderError,
-        }) as ReadableStream<
-          InferUIMessageChunk<AgentUIMessage>
-        >,
+          onError,
+        }) as ReadableStream<InferUIMessageChunk<AgentUIMessage>>,
       );
-
-      // 12 step 6 — fair-use metering for the gateway free tier. Cookies
-      // can't be set once streaming starts, so the usage travels as a
-      // transient `data-usage` part; the panel posts it to /api/settings,
-      // which updates the `fu` counter cookie. Only gateway sessions count —
-      // BYOK/OpenRouter spend is the user's own.
-      if (onGateway) {
-        const usage = await result.usage;
-        const totalTokens = (usage.totalTokens ?? 0) + evalTokens;
-        if (totalTokens > 0) {
-          writer.write({
-            type: "data-usage",
-            data: { totalTokens },
-            transient: true,
-          });
-        }
-      }
     },
   });
 

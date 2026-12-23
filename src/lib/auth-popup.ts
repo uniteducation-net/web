@@ -10,6 +10,21 @@
 export const AUTH_COMPLETE_PATH = "/workspace/auth-complete";
 export const AUTH_COMPLETE_MESSAGE = "github-auth-complete";
 
+/** Why a sign-in ended without success, as ?connect=… on that page. */
+export const CONNECT_PROBLEMS = [
+  /** The GitHub App's keys aren't on the server yet. */
+  "not-configured",
+  /** Installed on an organization instead of the personal account. */
+  "wrong-account",
+  /** The visitor pressed Cancel at GitHub. */
+  "cancelled",
+  /** The attempt took too long or was opened in another browser. */
+  "expired",
+  /** GitHub refused or didn't answer. */
+  "failed",
+] as const;
+export type ConnectProblem = (typeof CONNECT_PROBLEMS)[number];
+
 /** Mirrors the /api/auth/status payload (session fields, client-side copy). */
 export interface AuthStatus {
   authenticated: boolean;

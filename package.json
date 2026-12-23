@@ -9,11 +9,11 @@
     "lint": "eslint",
     "typecheck": "cf workers types && vinext typegen && tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "vite build --mode e2e && playwright test",
     "check:output": "node scripts/check-output.mjs"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.127",
-    "@ai-sdk/gateway": "^4.0.179",
     "@ai-sdk/google": "^4.0.148",
     "@ai-sdk/openai": "^4.0.143",
     "@ai-sdk/provider-utils": "5.0.98",
@@ -33,7 +33,6 @@
     "@tiptap/starter-kit": "^3.35.3",
     "@vinext/cloudflare": "^1.5.1",
     "ai": "^7.1.18",
-    "botid": "^1.5.17",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
@@ -62,7 +61,6 @@
     "streamdown": "^2.8.4",
     "tailwind-merge": "^3.7.3",
     "tw-animate-css": "^1.5.0",
-    "undici": "^7.30.5",
     "use-stick-to-bottom": "^1.1.6",
     "vinext": "^1.4.9",
     "zod": "^4.6.7"
@@ -70,6 +68,7 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.2.3",
     "@mdx-js/rollup": "^3.1.1",
+    "@playwright/test": "1.63.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/typography": "^0.5.20",
     "@types/mdx": "^2.0.14",

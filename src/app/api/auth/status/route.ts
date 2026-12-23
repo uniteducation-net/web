@@ -2,8 +2,7 @@
 // window closes, callers re-check SERVER truth instead of trusting the
 // popup's signal (message-vs-close races, mobile tabs, stripped openers are
 // all harmless this way). Cookie-only — never calls GitHub, cheap enough to
-// hit on every close. No botid: read-only, low sensitivity, must answer
-// instantly right after the popup closes.
+// hit on every close.
 
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";

@@ -8,12 +8,11 @@
 
 // Server-only module — never import from client components.
 
-import { lookup, type LookupAddress } from "node:dns";
+import { resolve4, resolve6 } from "node:dns/promises";
 import {
   fetchUntrustedUrl,
   validateDownloadUrl,
 } from "@ai-sdk/provider-utils";
-import { Agent, fetch as undiciFetch } from "undici";
 
 const FETCH_TIMEOUT_MS = 10_000;
 const MAX_BYTES = 1_000_000;
@@ -49,53 +48,40 @@ function htmlToText(html: string): string {
 
 // ─── SSRF guard ─────────────────────────────────────────────────────────
 // Provider URLs come from repo content and the fetch runs for anonymous
-// callers (template-step), so it must never reach localhost, private
-// networks or cloud metadata. Two layers:
-// 1. fetchUntrustedUrl (AI SDK) follows redirects itself and validates every
-//    hop's URL (scheme, localhost/.local names, private IP literals), and
-//    sends no credentials.
-// 2. This dispatcher checks every address a hostname resolves to, at connect
-//    time — so a public-looking name pointing at 10.x / 169.254.169.254, or
-//    DNS rebinding between check and connect, fails too.
-// undici is imported statically (not left to the library's runtime
-// createRequire, which the Next server bundle can't resolve on Vercel).
+// callers (template-step), so it must never reach internal addresses:
+// 1. fetchUntrustedUrl (AI SDK) follows redirects itself, checks every hop's
+//    URL (scheme, localhost/.local names, private IP literals) and sends no
+//    credentials.
+// 2. guardedFetch looks up every hop's name first and refuses one that points
+//    at a private, loopback, link-local or metadata address.
+// 3. A Worker's fetch leaves from Cloudflare's network, where none of our own
+//    machines are: a name that changes between check and fetch finds nothing.
 
 /** Throws for private/loopback/link-local/CGNAT/multicast/metadata IPs. */
-function assertPublicAddress({ address, family }: LookupAddress) {
-  validateDownloadUrl(`https://${family === 6 ? `[${address}]` : address}/`);
+function assertPublicAddress(address: string) {
+  validateDownloadUrl(
+    `https://${address.includes(":") ? `[${address}]` : address}/`,
+  );
 }
 
-const guardedDispatcher = new Agent({
-  connect: {
-    lookup: (hostname, options, callback) => {
-      lookup(hostname, { ...options, all: true }, (error, addresses) => {
-        if (error) return callback(error, "", 0);
-        try {
-          if (addresses.length === 0) {
-            throw new Error(`${hostname} did not resolve to an address`);
-          }
-          addresses.forEach(assertPublicAddress);
-        } catch (err) {
-          return callback(err as Error, "", 0);
-        }
-        if ((options as { all?: boolean }).all) {
-          (callback as unknown as (e: null, a: LookupAddress[]) => void)(
-            null,
-            addresses,
-          );
-        } else {
-          callback(null, addresses[0].address, addresses[0].family);
-        }
-      });
-    },
-  },
-});
-
-const guardedFetch = ((input: RequestInfo | URL, init?: RequestInit) =>
-  undiciFetch(input as Parameters<typeof undiciFetch>[0], {
-    ...(init as Parameters<typeof undiciFetch>[1]),
-    dispatcher: guardedDispatcher,
-  })) as unknown as typeof fetch;
+const guardedFetch: typeof fetch = async (input, init) => {
+  const { hostname } = new URL(input instanceof Request ? input.url : input);
+  // Literal addresses were already checked with the URL.
+  if (!hostname.startsWith("[") && !/^[\d.]+$/.test(hostname)) {
+    const none = () => [] as string[];
+    const addresses = (
+      await Promise.all([
+        resolve4(hostname).catch(none),
+        resolve6(hostname).catch(none),
+      ])
+    ).flat();
+    if (addresses.length === 0) {
+      throw new Error(`${hostname} did not resolve to an address`);
+    }
+    addresses.forEach(assertPublicAddress);
+  }
+  return fetch(input, init);
+};
 
 const excerptCache = new Map<string, { expiresAt: number; value: ProviderExcerpt }>();
 
@@ -117,8 +103,7 @@ export async function fetchProviderExcerpt(url: string): Promise<ProviderExcerpt
 async function fetchExcerptUncached(url: string): Promise<ProviderExcerpt> {
   try {
     if (!url.startsWith("https://")) return { text: null, isPdf: false };
-    // See "SSRF guard" above: hop URLs validated by fetchUntrustedUrl,
-    // resolved addresses by guardedDispatcher.
+    // See "SSRF guard" above.
     const res = await fetchUntrustedUrl({
       url,
       fetch: guardedFetch,
@@ -146,9 +131,7 @@ async function fetchExcerptUncached(url: string): Promise<ProviderExcerpt> {
         break;
       }
     }
-    const html = new TextDecoder().decode(
-      Buffer.concat(chunks.map((c) => Buffer.from(c))),
-    );
+    const html = new TextDecoder().decode(Buffer.concat(chunks));
     const text = htmlToText(html).slice(0, MAX_EXCERPT_CHARS);
     return { text: text.length > 0 ? text : null, isPdf: false };
   } catch (err) {

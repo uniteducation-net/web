@@ -8,12 +8,17 @@ import { RequestError } from "octokit";
 import { getSession } from "@/lib/session";
 import {
   GitHubRateLimitError,
+  UnreadableFileError,
   findExistingWorkspace,
   readFile,
   writeFile,
 } from "@/lib/github";
 import { isValidPath } from "@/lib/workspace-paths";
-import { isBotRequest } from "@/lib/botid";
+import { readJson } from "@/lib/read-json";
+import { guardRequest } from "@/lib/request-guard";
+
+/** The largest file the editor opens is 5 MB; JSON escaping adds to that. */
+const MAX_BODY_BYTES = 12_000_000;
 
 export async function GET(request: NextRequest) {
   const session = await getSession();
@@ -47,6 +52,12 @@ export async function GET(request: NextRequest) {
         { status: 503 },
       );
     }
+    if (err instanceof UnreadableFileError) {
+      return NextResponse.json(
+        { error: err.reason, message: err.message },
+        { status: err.reason === "too_large" ? 413 : 415 },
+      );
+    }
     if (err instanceof RequestError && err.status === 404) {
       return NextResponse.json({ error: "file_not_found" }, { status: 404 });
     }
@@ -74,11 +85,12 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "no_workspace" }, { status: 409 });
   }
 
-  // BotID after auth (no-op in local dev): unauthenticated traffic never
-  // triggers a check.
-  if (await isBotRequest()) {
-    return NextResponse.json({ error: "access_denied" }, { status: 403 });
-  }
+  const refused = await guardRequest(request, {
+    route: "file",
+    rate: "wide",
+    login: session.user.login,
+  });
+  if (refused) return refused;
 
   const { installationId } = session;
   const repo = session.repo ?? (await findExistingWorkspace(session));
@@ -86,22 +98,17 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "no_workspace" }, { status: 409 });
   }
 
-  let body: {
-    path?: string;
-    content?: string;
-    sha?: string;
-    message?: string;
-  };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Bad request: expected { path, content, sha? }." },
-      { status: 400 },
-    );
+  const body = (await readJson(request, MAX_BODY_BYTES)) as {
+    path?: unknown;
+    content?: unknown;
+    sha?: unknown;
+    message?: unknown;
+  } | null;
+  if (!body) {
+    return NextResponse.json({ error: "bad_request" }, { status: 400 });
   }
 
-  const path = body.path ?? "";
+  const path = typeof body.path === "string" ? body.path : "";
   if (!isValidPath(path)) {
     return NextResponse.json({ error: "invalid_path" }, { status: 400 });
   }
@@ -116,8 +123,9 @@ export async function PUT(request: NextRequest) {
       repo.name,
       path,
       body.content,
-      body.message?.trim() || `Update ${path}`,
-      body.sha,
+      (typeof body.message === "string" && body.message.trim().slice(0, 200)) ||
+        `Update ${path}`,
+      typeof body.sha === "string" ? body.sha : undefined,
     );
     return NextResponse.json({ path, sha: result.sha });
   } catch (err) {

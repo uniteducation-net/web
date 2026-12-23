@@ -5,25 +5,25 @@
 
 import { randomBytes, createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { connectProblem } from "@/lib/auth-redirect";
+import { signInOrigin } from "@/lib/host";
 import {
+  COOKIE_OPTIONS,
   OAUTH_STATE_COOKIE,
-  requireEnv,
+  OAUTH_STATE_MAX_AGE,
+  isSignInConfigured,
   sanitizeNext,
   sealOAuthState,
 } from "@/lib/session";
-const OAUTH_STATE_MAX_AGE = 60 * 30; // 30 min — fresh-account signup + email
-// verification easily exceeds 10 min.
 
 const base64url = (buf: Buffer) => buf.toString("base64url");
 
 export async function GET(request: NextRequest) {
-  let clientId: string;
-  let appUrl: string;
-  try {
-    clientId = requireEnv("GITHUB_CLIENT_ID");
-    appUrl = requireEnv("APP_URL");
-  } catch (err) {
-    return NextResponse.json({ error: (err as Error).message }, { status: 500 });
+  if (!isSignInConfigured()) return connectProblem(request, "not-configured");
+  const origin = signInOrigin(request);
+  if (!origin) {
+    console.error("sign-in: this host is not in ALLOWED_HOSTS");
+    return connectProblem(request, "not-configured");
   }
 
   const next = sanitizeNext(request.nextUrl.searchParams.get("next"));
@@ -33,16 +33,13 @@ export async function GET(request: NextRequest) {
   const challenge = createHash("sha256").update(verifier).digest("base64url");
 
   const authorizeUrl = new URL("https://github.com/login/oauth/authorize");
-  authorizeUrl.searchParams.set("client_id", clientId);
-  // new URL (not string concat): a trailing slash on APP_URL must not turn
-  // into "//api/..." — GitHub matches registered callback URLs exactly
-  // (wildcard matching defaults OFF for apps created after 2026-08-03; docs:
-  // about-the-user-authorization-callback-url). An unregistered redirect_uri
-  // makes GitHub Apps render a 404 AT the authorize URL — no redirect, no
-  // error parameter — so the exact value is logged for terminal diagnosis.
-  const redirectUri = new URL("/api/auth/github/callback", appUrl).toString();
-  console.log("[auth] redirect_uri:", redirectUri);
-  authorizeUrl.searchParams.set("redirect_uri", redirectUri);
+  authorizeUrl.searchParams.set("client_id", process.env.GITHUB_CLIENT_ID!);
+  // GitHub compares this with the callback URLs registered on the app exactly;
+  // an unregistered one ends in a 404 page at GitHub, without coming back.
+  authorizeUrl.searchParams.set(
+    "redirect_uri",
+    new URL("/api/auth/github/callback", origin).toString(),
+  );
   authorizeUrl.searchParams.set("state", state);
   authorizeUrl.searchParams.set("code_challenge", challenge);
   authorizeUrl.searchParams.set("code_challenge_method", "S256");
@@ -57,13 +54,7 @@ export async function GET(request: NextRequest) {
   response.cookies.set(
     OAUTH_STATE_COOKIE,
     await sealOAuthState({ state, verifier, next }),
-    {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: OAUTH_STATE_MAX_AGE,
-    },
+    { ...COOKIE_OPTIONS, maxAge: OAUTH_STATE_MAX_AGE },
   );
   return response;
 }

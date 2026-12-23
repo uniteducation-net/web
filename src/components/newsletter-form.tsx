@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { postJson } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
 interface NewsletterFormProps {
@@ -16,10 +17,12 @@ interface NewsletterFormProps {
    *  the user to confirm via the email we send. */
   successLabel: string;
   errorLabel: string;
+  /** Shown while the newsletter isn't set up on this server. */
+  unavailableLabel: string;
   className?: string;
 }
 
-type Status = "idle" | "pending" | "success" | "error";
+type Status = "idle" | "pending" | "success" | "error" | "unavailable";
 
 /** Shared newsletter signup form. Posts to /api/newsletter, which forwards
  *  to Acumbamail's incoming webhook — the provider URL never reaches the
@@ -30,6 +33,7 @@ const NewsletterForm = ({
   submitLabel,
   successLabel,
   errorLabel,
+  unavailableLabel,
   className,
 }: NewsletterFormProps) => {
   const [email, setEmail] = React.useState("");
@@ -43,12 +47,11 @@ const NewsletterForm = ({
     const company = new FormData(event.currentTarget).get("company");
     setStatus("pending");
     try {
-      const res = await fetch("/api/newsletter", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, company: company ?? "" }),
+      const res = await postJson("/api/newsletter", {
+        email,
+        company: company ?? "",
       });
-      setStatus(res.ok ? "success" : "error");
+      setStatus(res.ok ? "success" : res.status === 503 ? "unavailable" : "error");
     } catch {
       setStatus("error");
     }
@@ -90,9 +93,9 @@ const NewsletterForm = ({
       className="absolute -left-[9999px] size-0 opacity-0"
     />
   );
-  const error = status === "error" && (
+  const error = (status === "error" || status === "unavailable") && (
     <p role="alert" className="text-xs font-medium text-destructive">
-      {errorLabel}
+      {status === "error" ? errorLabel : unavailableLabel}
     </p>
   );
 

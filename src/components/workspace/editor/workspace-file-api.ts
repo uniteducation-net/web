@@ -18,6 +18,9 @@ export type WriteResult =
   | "sha_mismatch"
   | "unauthorized";
 
+/** The file exists but can't be edited here; `message` is meant for people. */
+export class UnreadableFile extends Error {}
+
 export interface WorkspaceFileApi {
   read(path: string): Promise<FileData | "unauthorized">;
   write(input: {
@@ -35,6 +38,10 @@ export const workspaceFileApi: WorkspaceFileApi = {
       { cache: "no-store" },
     );
     if (res.status === 401) return "unauthorized";
+    if (res.status === 413 || res.status === 415) {
+      const { message } = (await res.json()) as { message: string };
+      throw new UnreadableFile(message);
+    }
     if (!res.ok) throw new Error(`file fetch failed: ${res.status}`);
     return (await res.json()) as FileData;
   },

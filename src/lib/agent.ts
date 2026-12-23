@@ -8,12 +8,22 @@
 import { tool } from "ai";
 import { RequestError } from "octokit";
 import { z } from "zod";
-import { getTree, readFile, writeFile } from "./github";
+import { commitMany, getTree, readFile, writeFile } from "./github";
 import { getResourcesIndex, type ResourceSummary } from "./resources";
 import { getIcmReference } from "./resources-graph";
-import { evaluateState, pickResource } from "./evaluation";
+import {
+  EVALUATION_TOKEN_ESTIMATE,
+  evaluateState,
+  fallbackEvaluation,
+  pickResource,
+} from "./evaluation";
 import { buildStepFiles } from "./provisioning";
-import { isValidAgentWritePath, isValidPath } from "./workspace-paths";
+import { withinAllowance, type Allowance } from "./usage";
+import {
+  PROFILE_MAIN,
+  isValidAgentWritePath,
+  isValidPath,
+} from "./workspace-paths";
 
 /** Hard cap on tool-call rounds per reply (11 step 2) — read→edit→write
  *  chains without runaway loops. */
@@ -61,9 +71,9 @@ export interface WorkspaceToolContext {
   /** Called after every successful write so the route can notify the client
    *  (11 step 5) that the tree + preview must refresh. */
   onWrite?: (path: string) => void;
-  /** Called with token spend of background evaluations (Jev) so the route
-   *  can fold it into the fair-use metering (12 step 6). */
-  onUsage?: (tokens: number) => void;
+  /** The teacher's free daily allowance: the evaluation behind a next step
+   *  runs on our account even when the chat uses their own key. */
+  allowance: Allowance;
 }
 
 // ─── Resource search (final-adjustments step 7) ─────────────────────────
@@ -120,6 +130,21 @@ function rankResources(
     }));
 }
 
+/** The profile with one more entry in its progress log. */
+export function appendProgress(
+  profile: string | null,
+  reflection: string,
+  nextGoal: string,
+): string {
+  // One line per answer: a line break in it can't start a new section.
+  const line = (text: string) => text.replace(/\s+/g, " ").trim();
+  const entry = `- Last step: ${line(reflection)}\n- Wants next: ${line(nextGoal)}\n`;
+  const before = profile?.trimEnd() || "# About you";
+  return before.includes("## Progress log")
+    ? `${before}\n${entry}`
+    : `${before}\n\n## Progress log\n\n${entry}`;
+}
+
 /** Chapters of the method guide the agent may consult (public repo). */
 const ICM_REFERENCE_FALLBACK =
   "reference unavailable — use the conventions in your instructions";
@@ -134,7 +159,7 @@ export function createWorkspaceTools({
   owner,
   repo,
   onWrite,
-  onUsage,
+  allowance,
 }: WorkspaceToolContext) {
   return {
     listFiles: tool({
@@ -249,10 +274,10 @@ export function createWorkspaceTools({
 
     /**
      * The next-step flow's write end (16): after the two short questions,
-     * this tool updates the profile's progress log, evaluates the profile
-     * with Jev in the background, picks ONE unused resource, and writes the
-     * next numbered step folder. Degrades in-band — a library or evaluation
-     * failure returns a reason instead of throwing.
+     * this tool evaluates the profile in the background, picks ONE unused
+     * resource, and commits the next numbered step folder together with the
+     * profile's progress log: both land or neither does. A library or
+     * evaluation failure returns a reason instead of throwing.
      */
     createNextStep: tool({
       description:
@@ -268,41 +293,18 @@ export function createWorkspaceTools({
           .describe("What the teacher wants next, in their own words."),
       }),
       execute: async ({ reflection, nextGoal }) => {
-        // 1. Profile text (old workspaces may lack it — evaluate anyway).
-        let profileText = "";
-        // The sha is required to update an existing file (GitHub answers 422
-        // without it); undefined when there is no profile yet → create.
-        let profileSha: string | undefined;
+        // 1. The profile (old workspaces may lack it — evaluate anyway). Any
+        //    failure but "not there" stops here: writing without having read
+        //    would replace the teacher's file.
+        let profile: string | null = null;
         try {
-          const profile = await readFile(
-            installationId,
-            owner,
-            repo,
-            "00-Profile/profile.md",
-          );
-          profileText = profile.content;
-          profileSha = profile.sha;
-        } catch {
-          profileText = "(no profile on file yet)";
+          const file = await readFile(installationId, owner, repo, PROFILE_MAIN);
+          profile = file.content;
+        } catch (err) {
+          if (!(err instanceof RequestError && err.status === 404)) throw err;
         }
 
-        // 2. Append the progress log — the profile grows with every step.
-        const logEntry = `- Last step: ${reflection}\n- Wants next: ${nextGoal}`;
-        const updatedProfile = profileText.includes("## Progress log")
-          ? `${profileText.trimEnd()}\n${logEntry}\n`
-          : `${profileText.trimEnd()}\n\n## Progress log\n\n${logEntry}\n`;
-        await writeFile(
-          installationId,
-          owner,
-          repo,
-          "00-Profile/profile.md",
-          updatedProfile,
-          "Log progress from the last step",
-          profileSha,
-        );
-        onWrite?.("00-Profile/profile.md");
-
-        // 3. Scan step folders: used resource paths + done categories (the
+        // 2. Step folders so far: used resource paths + done categories (the
         //    dedupe record lives in each step file's frontmatter).
         const tree = await getTree(installationId, owner, repo);
         const stepPaths = tree
@@ -310,27 +312,31 @@ export function createWorkspaceTools({
           .filter((path) => /^\d{2}-Step \d+ - .+\/Step \d+\.md$/.test(path));
         const usedPaths: string[] = [];
         const doneCategories: string[] = [];
-        for (const path of stepPaths) {
-          try {
-            const head = (await readFile(installationId, owner, repo, path))
-              .content.split("\n")
-              .slice(0, 10)
-              .join("\n");
-            const resourcePath = head.match(/^resource:\s*(.+)$/m)?.[1]?.trim();
-            const category = head.match(/^category:\s*(.+)$/m)?.[1]?.trim();
-            if (resourcePath) usedPaths.push(resourcePath);
-            if (category) doneCategories.push(category);
-          } catch {
-            // unreadable step file — skip it, don't fail the step
-          }
+        const steps = await Promise.all(
+          stepPaths.map((path) =>
+            // An unreadable step file is skipped, it doesn't fail the step.
+            readFile(installationId, owner, repo, path).catch(() => null),
+          ),
+        );
+        for (const step of steps) {
+          const head = step?.content.split("\n").slice(0, 10).join("\n") ?? "";
+          const resourcePath = head.match(/^resource:\s*(.+)$/m)?.[1]?.trim();
+          const category = head.match(/^category:\s*(.+)$/m)?.[1]?.trim();
+          if (resourcePath) usedPaths.push(resourcePath);
+          if (category) doneCategories.push(category);
         }
 
-        // 4. Background classification (Jev) + one unused resource.
-        const evaluation = await evaluateState(
-          `${profileText}\n\nLatest reflection: ${reflection}\nWants next: ${nextGoal}`,
-          doneCategories,
+        // 3. Background evaluation + one unused resource.
+        const evaluation = await withinAllowance(
+          allowance,
+          EVALUATION_TOKEN_ESTIMATE,
+          () =>
+            evaluateState(
+              `${profile ?? "(no profile on file yet)"}\n\nLatest reflection: ${reflection}\nWants next: ${nextGoal}`,
+              doneCategories,
+            ),
+          () => fallbackEvaluation(doneCategories),
         );
-        if (evaluation.usageTokens > 0) onUsage?.(evaluation.usageTokens);
 
         const index = await getResourcesIndex();
         if (!index || index.length === 0) {
@@ -341,7 +347,7 @@ export function createWorkspaceTools({
           return { created: false as const, reason: "no-unused-resources" as const };
         }
 
-        // 5. Next numbers: step count + 1; folder number = max top-level + 1.
+        // 4. Next numbers: step count + 1; folder number = max top-level + 1.
         const stepNumber = stepPaths.length + 1;
         const topNumbers = tree
           .map((entry) => entry.path.match(/^(\d{2})-/)?.[1])
@@ -356,17 +362,23 @@ export function createWorkspaceTools({
           resource,
           evaluation,
         });
-        for (const file of files) {
-          await writeFile(
-            installationId,
-            owner,
-            repo,
-            file.path,
-            file.content,
-            `Add step ${stepNumber}: ${resource.title}`,
-          );
-          onWrite?.(file.path);
-        }
+
+        // 5. One commit: the step and the progress log that belongs to it.
+        await commitMany(
+          installationId,
+          owner,
+          repo,
+          [
+            ...files,
+            {
+              path: PROFILE_MAIN,
+              content: appendProgress(profile, reflection, nextGoal),
+            },
+          ],
+          `Add step ${stepNumber}: ${resource.title}`,
+        );
+        for (const { path } of files) onWrite?.(path);
+        onWrite?.(PROFILE_MAIN);
 
         return {
           created: true as const,

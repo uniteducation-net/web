@@ -65,6 +65,7 @@ export default async function UpdatesPage({
         subscribeLabel={dict.updates.newsletter.subscribe}
         successLabel={dict.updates.newsletter.success}
         errorLabel={dict.updates.newsletter.error}
+        unavailableLabel={dict.updates.newsletter.unavailable}
         disclaimer={dict.updates.newsletter.disclaimer}
         postsLabel={dict.updates.newsletter.postsLabel}
         allPostsLabel={dict.updates.newsletter.allPostsLabel}

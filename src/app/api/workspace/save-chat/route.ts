@@ -10,18 +10,24 @@ import { RequestError } from "octokit";
 import type { UIMessage } from "ai";
 import { getSession } from "@/lib/session";
 import { GitHubRateLimitError, writeFile } from "@/lib/github";
-import { isBotRequest } from "@/lib/botid";
+import { readJson } from "@/lib/read-json";
+import { guardRequest } from "@/lib/request-guard";
+import { sanitizeUIMessages } from "@/lib/ui-message-guard";
 
-const pad = (n: number) => String(n).padStart(2, "0");
-
-/** "2026-09-13 14:32" — local date-time for the transcript header. */
-function headerTimestamp(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-/** "2026-09-13-1432" — compact date-time for the filename (human sorting). */
-function filenameTimestamp(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+/** The visitor's clock ("2026-09-13T14:32"), sent along because the server
+ *  only knows UTC. Anything else is replaced by UTC, marked as such. */
+function localTime(raw: unknown): { header: string; file: string } {
+  const own =
+    typeof raw === "string" &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw) &&
+    !Number.isNaN(Date.parse(raw));
+  const [date, time] = (
+    own ? raw : new Date().toISOString().slice(0, 16)
+  ).split("T");
+  return {
+    header: `${date} ${time}${own ? "" : " UTC"}`,
+    file: `${date}-${time.replace(":", "")}`,
+  };
 }
 
 /** 4-char random suffix so two saves in the same minute never collide. */
@@ -36,8 +42,8 @@ function randomSuffix(): string {
  * `## 🤖 Assistant` sections, text parts only — tool and data parts are
  * noise in a saved transcript.
  */
-function formatTranscript(messages: UIMessage[], now: Date): string {
-  const lines: string[] = [`# Chat — ${headerTimestamp(now)}`, ""];
+function formatTranscript(messages: UIMessage[], time: string): string {
+  const lines: string[] = [`# Chat — ${time}`, ""];
   for (const message of messages) {
     if (message.role !== "user" && message.role !== "assistant") continue;
     const text = message.parts
@@ -66,25 +72,24 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "no_workspace" }, { status: 409 });
   }
 
-  // BotID after auth (no-op in local dev): unauthenticated traffic never
-  // triggers a check.
-  if (await isBotRequest()) {
-    return NextResponse.json({ error: "access_denied" }, { status: 403 });
-  }
+  const refused = await guardRequest(req, {
+    route: "save-chat",
+    rate: "normal",
+    login: session.user.login,
+  });
+  if (refused) return refused;
 
   const { installationId, repo } = session;
 
-  let messages: UIMessage[];
-  try {
-    const body = (await req.json()) as { messages?: UIMessage[] };
-    if (!Array.isArray(body.messages)) throw new Error("messages missing");
-    messages = body.messages;
-  } catch {
-    return NextResponse.json(
-      { error: "Bad request: expected { messages }." },
-      { status: 400 },
-    );
+  const body = (await readJson(req, 3_000_000)) as {
+    messages?: UIMessage[];
+    localTime?: unknown;
+  } | null;
+  if (!Array.isArray(body?.messages)) {
+    return NextResponse.json({ error: "bad_request" }, { status: 400 });
   }
+  // Also drops messages without parts, which used to break the save.
+  const messages = sanitizeUIMessages(body.messages);
 
   // Cheap insurance against unbounded transcripts (self-DoS only — the file
   // lands in the teacher's own repo, but keep commits sane).
@@ -92,8 +97,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "chat_too_large" }, { status: 413 });
   }
 
-  const now = new Date();
-  const transcript = formatTranscript(messages, now);
+  const time = localTime(body.localTime);
+  const transcript = formatTranscript(messages, time.header);
   if (!transcript.includes("## ")) {
     return NextResponse.json({ error: "empty_chat" }, { status: 400 });
   }
@@ -101,7 +106,7 @@ export async function POST(req: Request) {
   try {
     // Retry with a fresh suffix on the (practically impossible) collision.
     for (let attempt = 0; attempt < 3; attempt++) {
-      const path = `chats/${filenameTimestamp(now)}-${randomSuffix()}.md`;
+      const path = `chats/${time.file}-${randomSuffix()}.md`;
       try {
         await writeFile(
           installationId,

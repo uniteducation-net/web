@@ -30,6 +30,21 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm ${{ matrix.run }}
 
+  # The built Worker in a real browser, with a stand-in for GitHub and the AI.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm test:e2e --trace off
+
   # The finished Worker, built without any key. The artifact of a commit is
   # what gets published: .cloudflare/output/v1/
   build:

@@ -38,6 +38,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { postJson } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { LeaveWorkspaceDialog } from "@/components/workspace/editor/leave-workspace-dialog";
 import { UnsavedChangesDialog } from "@/components/workspace/editor/unsaved-changes-dialog";
@@ -201,11 +202,7 @@ export function TemplateShell({ authState, className }: TemplateShellProps) {
     step1RequestedRef.current = true;
     void (async () => {
       try {
-        const res = await fetch("/api/workspace/template-step", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ profile }),
-        });
+        const res = await postJson("/api/workspace/template-step", { profile });
         if (!res.ok) return; // transient — retried on next load
         const data = (await res.json()) as {
           files?: { path: string; content: string }[];
@@ -324,15 +321,11 @@ export function TemplateShell({ authState, className }: TemplateShellProps) {
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
         setCreateStage("creating");
-        const res = await fetch("/api/workspace/create", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            profile: profile ?? EMPTY_TEMPLATE_PROFILE,
-            files: Object.entries(store.getState().files).map(
-              ([path, { content }]) => ({ path, content }),
-            ),
-          }),
+        const res = await postJson("/api/workspace/create", {
+          profile: profile ?? EMPTY_TEMPLATE_PROFILE,
+          files: Object.entries(store.getState().files).map(
+            ([path, { content }]) => ({ path, content }),
+          ),
         });
         const data = (await res.json().catch(() => ({}))) as {
           error?: string;

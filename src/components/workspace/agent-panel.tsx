@@ -49,13 +49,13 @@ import {
   Suggestions,
 } from "@/components/ai-elements/suggestion";
 import { Button } from "@/components/ui/button";
+import { chatFetch, postJson } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import {
   AGENT_SUGGESTIONS,
   NEXT_STEP_KICKOFF,
   type AgentUIMessage,
   type AgentUITools,
-  type UsageSignal,
 } from "./agent-chat";
 
 interface AgentPanelProps {
@@ -135,6 +135,14 @@ function ToolActivityRow({ part }: { part: ToolUIPart<AgentUITools> }) {
   );
 }
 
+/** "2026-09-13T14:32" on this device's clock: the server only knows UTC. */
+function localTime(): string {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16);
+}
+
 export function AgentPanel({
   initialMessages,
   nextStepNonce,
@@ -143,7 +151,11 @@ export function AgentPanel({
   className,
 }: AgentPanelProps) {
   const transport = useMemo(
-    () => new DefaultChatTransport<AgentUIMessage>({ api: "/api/agent" }),
+    () => 
+      new DefaultChatTransport<AgentUIMessage>({
+        api: "/api/agent",
+        fetch: chatFetch,
+      }),
     [],
   );
   // The chat callbacks capture their initial closure — keep the latest
@@ -160,21 +172,6 @@ export function AgentPanel({
       onData: (part) => {
         // 11 step 5 — the agent wrote to the repo: refresh tree + preview.
         if (part.type === "data-files-changed") onFilesChangedRef.current?.();
-        // 12 step 6 — report gateway token usage so the fair-use counter (and
-        // the Settings meter) moves. Fire-and-forget: metering must never
-        // break the chat.
-        if (part.type === "data-usage") {
-          // onData types data parts as unknown (InferUIMessageData doesn't
-          // match a custom tools generic) — the server sends UsageSignal.
-          const { totalTokens } = part.data as UsageSignal;
-          if (totalTokens > 0) {
-            void fetch("/api/settings", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ usageTokens: totalTokens }),
-            }).catch(() => {});
-          }
-        }
       },
     });
 
@@ -204,10 +201,9 @@ export function AgentPanel({
     if (messages.length === 0 || busy || saveStatus === "saving") return;
     setSaveStatus("saving");
     try {
-      const res = await fetch("/api/workspace/save-chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages }),
+      const res = await postJson("/api/workspace/save-chat", {
+        messages,
+        localTime: localTime(),
       });
       if (!res.ok) throw new Error(`save-chat failed: ${res.status}`);
       setSaveStatus("saved");

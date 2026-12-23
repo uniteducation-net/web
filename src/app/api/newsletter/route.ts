@@ -10,7 +10,8 @@
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { isBotRequest } from "@/lib/botid";
+import { readJson } from "@/lib/read-json";
+import { guardRequest } from "@/lib/request-guard";
 
 const postSchema = z.object({
   email: z.email().max(320),
@@ -19,18 +20,19 @@ const postSchema = z.object({
 });
 
 export async function POST(req: Request) {
-  // BotID first (no-op in local dev): reject bots before any parsing or
-  // upstream spend. The honeypot below stays as a silent second layer.
-  if (await isBotRequest()) {
-    return NextResponse.json({ error: "access_denied" }, { status: 403 });
-  }
+  // The honeypot below stays as a silent second layer.
+  const refused = await guardRequest(req, {
+    route: "newsletter",
+    rate: "tight",
+    human: true,
+  });
+  if (refused) return refused;
 
-  let body: z.infer<typeof postSchema>;
-  try {
-    body = postSchema.parse(await req.json());
-  } catch {
+  const parsed = postSchema.safeParse(await readJson(req, 5_000));
+  if (!parsed.success) {
     return NextResponse.json({ error: "bad_request" }, { status: 400 });
   }
+  const body = parsed.data;
 
   // A bot hit the honeypot — pretend success and forward nothing.
   if (body.company) {
@@ -40,7 +42,13 @@ export async function POST(req: Request) {
   const webhookUrl = process.env.ACUMBAMAIL_WEBHOOK_URL;
   if (!webhookUrl) {
     console.error("newsletter: ACUMBAMAIL_WEBHOOK_URL is not set");
-    return NextResponse.json({ error: "not_configured" }, { status: 503 });
+    return NextResponse.json(
+      {
+        error: "not_configured",
+        message: "Newsletter sign-up isn't open yet. Please come back soon.",
+      },
+      { status: 503 },
+    );
   }
 
   let upstream: Response;
@@ -59,20 +67,23 @@ export async function POST(req: Request) {
       signal: AbortSignal.timeout(10_000),
     });
   } catch (err) {
-    console.error("newsletter: webhook request failed:", err);
+    // Only the kind of error: the message could repeat the secret address.
+    console.error(
+      "newsletter: webhook request failed:",
+      err instanceof Error ? err.name : typeof err,
+    );
     return NextResponse.json(
       { error: "upstream_unreachable" },
       { status: 502 },
     );
   }
 
-  // Acumbamail answers errors as {"error": ...} with 400/403/404 — log the
-  // detail server-side, keep the client message generic. Success is 201.
+  // Acumbamail answers errors as {"error": ...} with 400/403/404 — log
+  // only the status, their text can repeat the address. Success is 201.
   if (!upstream.ok) {
     console.error(
       "newsletter: Acumbamail rejected the signup:",
       upstream.status,
-      await upstream.text().catch(() => ""),
     );
     return NextResponse.json({ error: "upstream_rejected" }, { status: 502 });
   }

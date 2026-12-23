@@ -1,3 +1,4 @@
+import { waitUntil } from "cloudflare:workers";
 import {
   convertToModelMessages,
   createUIMessageStream,
@@ -7,82 +8,97 @@ import {
   type InferUIMessageChunk,
   type UIMessage,
 } from "ai";
-import { gateway } from "@ai-sdk/gateway";
 import {
   ONBOARDING_SYSTEM_PROMPT,
   WRAP_UP_SUFFIX,
   createProfileStreamFilter,
 } from "@/lib/onboarding";
 import type { OnboardingUIMessage } from "@/app/(app)/workspace/start/_lib/onboarding-chat";
-import { isBotRequest } from "@/lib/botid";
+import { freeModel, friendlyProviderError, isFreeAIAvailable } from "@/lib/llm";
+import { readJson } from "@/lib/read-json";
+import { guardRequest } from "@/lib/request-guard";
 import { sanitizeUIMessages } from "@/lib/ui-message-guard";
+import { allowanceForVisitor } from "@/lib/usage";
 
-// Cost guard (06 step 5): past this many messages the interviewer is told to
-// wrap up immediately and emit whatever partial profile it has (nulls for
-// missing fields — 07 tolerates that). Still exactly one model call.
+// Cost guard: past this many messages the interviewer is told to wrap up
+// immediately and emit whatever partial profile it has (nulls for missing
+// fields). Still exactly one model call.
 const MAX_MESSAGES = 24;
 
-// Abuse guards (security review 2026-09-14): this route is anonymous and
-// bills the NGO's AI Gateway key, and both message count and content are
-// fully client-controlled — so cap them hard, independent of the wrap-up
-// UX above. The Vercel WAF rate limit (14 step 2) is the per-IP layer.
+// This route is anonymous and spends our AI budget, and both message count and
+// content come from the browser, so cap them hard, whatever the wrap-up above.
 const HARD_MAX_MESSAGES = 64;
 const MAX_INPUT_CHARS = 64_000; // ≈16k tokens worst case, way past a real interview
+const MAX_BODY_BYTES = 512_000;
+const MAX_OUTPUT_TOKENS = 400; // interview replies are short
+
+const refuse = (status: number, error: string, message: string) =>
+  Response.json({ error, message }, { status });
 
 export async function POST(req: Request) {
-  // BotID (no-op in local dev): anonymous + bills the NGO's gateway key, so
-  // reject bots before any parsing or model spend.
-  if (await isBotRequest()) {
-    return Response.json({ error: "access_denied" }, { status: 403 });
-  }
+  const refused = await guardRequest(req, {
+    route: "chat",
+    rate: "normal",
+    human: true,
+  });
+  if (refused) return refused;
 
-  // "AI on us" via the AI Gateway free tier — anonymous-friendly, and this
-  // one key is the only credential this route needs. Fail with a clear
-  // error, never crash, when it is missing.
-  if (!process.env.AI_GATEWAY_API_KEY) {
-    return Response.json(
-      {
-        error:
-          "Chat is not configured yet: AI_GATEWAY_API_KEY is missing. See docs/plans/icm-workspace-plan/01-setup.md.",
-      },
-      { status: 503 },
+  if (!isFreeAIAvailable()) {
+    return refuse(
+      503,
+      "ai_unavailable",
+      "The chat isn't available right now. You can go straight to your workspace and fill in your profile there.",
     );
   }
 
-  let messages: UIMessage[];
-  try {
-    const body = (await req.json()) as { messages?: UIMessage[] };
-    if (!Array.isArray(body.messages)) throw new Error("messages missing");
-    // Text-only history: no client-supplied media URLs, tool approvals or
-    // system messages (lib/ui-message-guard.ts).
-    messages = sanitizeUIMessages(body.messages);
-  } catch {
-    return Response.json(
-      { error: "Bad request: expected { messages }." },
-      { status: 400 },
+  const body = (await readJson(req, MAX_BODY_BYTES)) as {
+    messages?: UIMessage[];
+  } | null;
+  if (!Array.isArray(body?.messages)) {
+    return refuse(400, "bad_request", "That message couldn't be read — please try again.");
+  }
+  // Text-only history: no client-supplied media URLs, tool approvals or
+  // system messages (lib/ui-message-guard.ts).
+  const messages = sanitizeUIMessages(body.messages);
+  if (messages.length === 0) {
+    return refuse(400, "bad_request", "That message couldn't be read — please try again.");
+  }
+
+  const size = JSON.stringify(messages).length;
+  if (messages.length > HARD_MAX_MESSAGES || size > MAX_INPUT_CHARS) {
+    return refuse(
+      413,
+      "chat_too_long",
+      "This conversation has grown too long — reload the page to start again, or go to your workspace now.",
     );
   }
 
-  if (messages.length > HARD_MAX_MESSAGES) {
-    return Response.json(
-      { error: "Too many messages — start a new conversation." },
-      { status: 400 },
-    );
-  }
-  if (JSON.stringify(messages).length > MAX_INPUT_CHARS) {
-    return Response.json(
-      { error: "Conversation too large." },
-      { status: 413 },
-    );
-  }
+  const system =
+    messages.length > MAX_MESSAGES
+      ? ONBOARDING_SYSTEM_PROMPT + WRAP_UP_SUFFIX
+      : ONBOARDING_SYSTEM_PROMPT;
 
-  const overLong = messages.length > MAX_MESSAGES;
+  const allowance = await allowanceForVisitor(req.headers);
+  const meter = await allowance.open(
+    Math.ceil((size + system.length) / 4) + MAX_OUTPUT_TOKENS,
+  );
+  if (!meter) {
+    return refuse(
+      429,
+      "daily_limit",
+      "Today's free chat allowance is used up. You can go to your workspace now, or come back tomorrow.",
+    );
+  }
 
   const result = streamText({
-    model: gateway("google/gemini-2.5-flash"),
-    system: overLong ? ONBOARDING_SYSTEM_PROMPT + WRAP_UP_SUFFIX : ONBOARDING_SYSTEM_PROMPT,
-    maxOutputTokens: 400, // interview replies are short
+    model: freeModel(),
+    system,
+    maxOutputTokens: MAX_OUTPUT_TOKENS,
     messages: await convertToModelMessages(messages),
+    abortSignal: req.signal,
+    onStepEnd: ({ usage }) => meter.add(usage.totalTokens),
+    onEnd: () => waitUntil(meter.close()),
+    onError: () => waitUntil(meter.close()),
   });
 
   const stream = createUIMessageStream<OnboardingUIMessage>({
@@ -98,15 +114,15 @@ export async function POST(req: Request) {
         });
       });
       writer.merge(
-        toUIMessageStream({ stream: result.stream }).pipeThrough(
+        toUIMessageStream({
+          stream: result.stream,
+          onError: (error) => friendlyProviderError(error, "gateway"),
+        }).pipeThrough(
           filter,
         ) as ReadableStream<InferUIMessageChunk<OnboardingUIMessage>>,
       );
     },
-    onError: (error) =>
-      error instanceof Error && error.name === "GatewayAuthenticationError"
-        ? "AI Gateway rejected the API key (401). Regenerate AI_GATEWAY_API_KEY in the Vercel dashboard and restart the dev server."
-        : "The assistant hit an unexpected error. Please try again.",
+    onError: (error) => friendlyProviderError(error, "gateway"),
   });
 
   return createUIMessageStreamResponse({ stream });

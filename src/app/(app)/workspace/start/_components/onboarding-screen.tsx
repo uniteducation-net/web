@@ -42,6 +42,7 @@ import {
   openPopup,
 } from "@/lib/auth-popup";
 import { GitHubConnectButton } from "@/components/github-connect-button";
+import { chatFetch, postJson } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import {
   OPENING_MESSAGE,
@@ -71,12 +72,23 @@ interface OnboardingScreenProps {
   /** Present when authenticated — shown in place of the login button so the
       teacher can see which GitHub account they're pairing. */
   user?: SessionUser;
+  /** False while the server has no GitHub App: say so instead of offering a
+   *  button that can't work. */
+  signInReady: boolean;
 }
 
-export function OnboardingScreen({ authenticated, user }: OnboardingScreenProps) {
+export function OnboardingScreen({
+  authenticated,
+  user,
+  signInReady,
+}: OnboardingScreenProps) {
   const router = useRouter();
   const transport = useMemo(
-    () => new DefaultChatTransport<OnboardingUIMessage>({ api: "/api/chat" }),
+    () => 
+      new DefaultChatTransport<OnboardingUIMessage>({
+        api: "/api/chat",
+        fetch: chatFetch,
+      }),
     [],
   );
   const { messages, setMessages, sendMessage, status, error } =
@@ -149,7 +161,7 @@ export function OnboardingScreen({ authenticated, user }: OnboardingScreenProps)
   // local drafts, reload so the page re-renders unauthenticated.
   const logout = async () => {
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      await postJson("/api/auth/logout", {});
     } catch {
       // offline — clear locally anyway
     }
@@ -184,10 +196,8 @@ export function OnboardingScreen({ authenticated, user }: OnboardingScreenProps)
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
         setCreateStage("creating");
-        const res = await fetch("/api/workspace/create", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ profile: profile ?? EMPTY_PROFILE }),
+        const res = await postJson("/api/workspace/create", {
+          profile: profile ?? EMPTY_PROFILE,
         });
         const data = (await res.json().catch(() => ({}))) as {
           error?: string;
@@ -440,8 +450,8 @@ export function OnboardingScreen({ authenticated, user }: OnboardingScreenProps)
             )}
           </div>
         ) : (
-          <div className="mt-2 flex flex-col items-center justify-center">
-            <GitHubConnectButton
+          <div className="mt-2 flex flex-col items-center justify-center text-sm text-muted-foreground">
+            {signInReady ? (<GitHubConnectButton
               next="/workspace/start"
               showHelper
               onConnected={() => router.refresh()}
@@ -451,7 +461,12 @@ export function OnboardingScreen({ authenticated, user }: OnboardingScreenProps)
               className="text-muted-foreground"
             >
               Optional: Log in to save progress
-            </GitHubConnectButton>
+            </GitHubConnectButton>) : (
+              <p>
+                Signing in isn&apos;t set up yet. You can already try
+                everything; your work stays in this browser.
+              </p>
+            )}
           </div>
         )}
         <p className="mt-2 text-center text-xs text-muted-foreground">
