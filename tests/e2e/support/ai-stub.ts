@@ -45,6 +45,10 @@ function answer({ messages, chat_template_kwargs }: ChatInput): object {
       ],
     };
   }
+  if (said === "what were you told?") {
+    const told = textOf(messages[0].content).includes("question twice");
+    return { content: told ? "To move on." : "Nothing special." };
+  }
   // What a thinking model does when its thoughts use up the output limit.
   if (said === "say nothing") return { reasoning_content: "Secret thoughts" };
   if (said === "that is all") {

@@ -10,8 +10,10 @@ import {
 } from "ai";
 import {
   ONBOARDING_SYSTEM_PROMPT,
+  ASKED_TWICE_SUFFIX,
   WRAP_UP_SUFFIX,
   createProfileStreamFilter,
+  hasAskedTwice,
 } from "@/lib/onboarding";
 import type { OnboardingUIMessage } from "@/app/(app)/workspace/start/_lib/onboarding-chat";
 import { freeModel, ANSWER_TIMEOUT_MS, friendlyProviderError, isFreeAIAvailable } from "@/lib/llm";
@@ -24,7 +26,7 @@ import { allowanceForVisitor } from "@/lib/usage";
 // Cost guard: past this many messages the interviewer is told to wrap up
 // immediately and emit whatever partial profile it has (nulls for missing
 // fields). Still exactly one model call.
-const MAX_MESSAGES = 24;
+const MAX_MESSAGES = 16;
 
 // This route is anonymous and spends our AI budget, and both message count and
 // content come from the browser, so cap them hard, whatever the wrap-up above.
@@ -77,7 +79,9 @@ export async function POST(req: Request) {
   const system =
     messages.length > MAX_MESSAGES
       ? ONBOARDING_SYSTEM_PROMPT + WRAP_UP_SUFFIX
-      : ONBOARDING_SYSTEM_PROMPT;
+      : hasAskedTwice(messages)
+        ? ONBOARDING_SYSTEM_PROMPT + ASKED_TWICE_SUFFIX
+        : ONBOARDING_SYSTEM_PROMPT;
 
   const allowance = await allowanceForVisitor(req.headers);
   const meter = await allowance.open(

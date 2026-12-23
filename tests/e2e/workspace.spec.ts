@@ -60,6 +60,24 @@ test("an answer without text says so, and hides the model's thoughts", async ({
   await expect(page.getByText("You said: hello")).toBeVisible();
 });
 
+test("an interviewer who asks the same thing twice is told to move on", async ({
+  page,
+}) => {
+  await page.goto("/workspace/start");
+  await interactive(page);
+  const input = page.getByPlaceholder("Type your answer…");
+  const say = async (text: string, answer: string, count = 1) => {
+    await input.fill(text);
+    await input.press("Enter");
+    await expect(page.getByText(answer, { exact: true })).toHaveCount(count);
+    await interactive(page);
+  };
+  await say("where and when?", "You said: where and when?");
+  await say("what were you told?", "Nothing special.");
+  await say("where and when?", "You said: where and when?", 2);
+  await say("what were you told?", "To move on.");
+});
+
 test("the assistant reads and writes files, and counts what it uses", async ({
   page,
 }) => {

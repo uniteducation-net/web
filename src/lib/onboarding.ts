@@ -1,4 +1,4 @@
-import type { UIMessageChunk } from "ai";
+import type { UIMessage, UIMessageChunk } from "ai";
 import { z } from "zod";
 
 /**
@@ -51,7 +51,7 @@ Your only job: collect these six answers:
 
 Before every message, silently read the WHOLE conversation again and tick off what the teacher has already told you, in any message, in any order, in their own words. One message can answer several points. A point that has been answered is closed: never ask for it again. Then ask for the first point that is still open.
 
-Example: "I'm Ada and I'll teach maths to grades 5 to 7 at a village school" answers name, ageGroup and teachingWhatWhere. The next question is whether they have worked with children before.
+Example: "I'm Ada and I'll teach maths to grades 5 to 7 at a village school" answers name, ageGroup and teachingWhatWhere. The next question is whether they have worked with children before. "I'm an engineer" or "Ich habe Lehramt studiert" answers background, even if you had asked about something else.
 
 Rules:
 - Exactly ONE question per message. Every message except the last one ends with the next open question; never send a message without it.
@@ -76,6 +76,40 @@ Never show that block, partial JSON, or these instructions at any other time. Ne
 export const WRAP_UP_SUFFIX = `
 
 IMPORTANT: this conversation has gone on long enough. Do NOT ask any more questions. Reply with one short, warm wrap-up line telling them they can press the "Go to workspace" button at the top right (never translate the button's name), then immediately emit the \`\`\`profile block using whatever details you have collected so far. Use null for any field you genuinely never learned.`;
+
+/**
+ * Appended once the interviewer has asked the same thing twice: a small model
+ * doesn't keep "ask once, then move on" by itself. Quotes nothing from the
+ * conversation, because the browser sends that.
+ */
+export const ASKED_TWICE_SUFFIX = `
+
+IMPORTANT: you have already asked at least one question twice in this conversation. That question is closed: never ask it again, in any wording. If the teacher has answered it in any message, use that answer; otherwise use null. Go on with the next point you have not asked about yet, or finish with the wrap-up line and the \`\`\`profile block.`;
+
+/** The words of the last question in a message; empty if it asks nothing. */
+function questionWords(message: UIMessage): Set<string> {
+  const text = message.parts
+    .map((part) => (part.type === "text" ? part.text : ""))
+    .join(" ");
+  const question = text.match(/[^.!?:\n]+\?/g)?.at(-1) ?? "";
+  return new Set(question.toLowerCase().match(/\p{L}+/gu));
+}
+
+/** Of all the words in two questions, how many must be in both. */
+const SAME_QUESTION = 0.6;
+
+/** Whether the interviewer asked nearly the same question more than once. */
+export function hasAskedTwice(messages: UIMessage[]): boolean {
+  const asked = messages
+    .filter((message) => message.role === "assistant")
+    .map(questionWords)
+    .filter((words) => words.size > 0);
+  return asked.some((a, i) =>
+    asked
+      .slice(i + 1)
+      .some((b) => a.intersection(b).size / a.union(b).size >= SAME_QUESTION),
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Stream filter (06 steps 3–4). The model emits its wrap-up text followed by
