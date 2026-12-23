@@ -37,8 +37,13 @@ export async function apiFetch(
   return fetch(path, init);
 }
 
-export const postJson = (path: string, body: unknown): Promise<Response> =>
+export const postJson = (
+  path: string,
+  body: unknown,
+  signal?: AbortSignal,
+): Promise<Response> =>
   apiFetch(path, {
+    signal,
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),

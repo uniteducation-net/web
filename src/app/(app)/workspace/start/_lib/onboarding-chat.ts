@@ -20,6 +20,8 @@ export interface OnboardingProfile {
  */
 export interface ProfileSignal {
   complete: boolean;
+  /** Read from an unfinished interview: outdated once the teacher says more. */
+  early?: boolean;
   profile: OnboardingProfile;
 }
 

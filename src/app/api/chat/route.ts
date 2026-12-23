@@ -10,10 +10,13 @@ import {
 } from "ai";
 import {
   ONBOARDING_SYSTEM_PROMPT,
+  READ_ANSWERS_PROMPT,
   ASKED_TWICE_SUFFIX,
   WRAP_UP_SUFFIX,
   createProfileStreamFilter,
   hasAskedTwice,
+  interviewTranscript,
+  parseAnswers,
 } from "@/lib/onboarding";
 import type { OnboardingUIMessage } from "@/app/(app)/workspace/start/_lib/onboarding-chat";
 import { freeModel, ANSWER_TIMEOUT_MS, friendlyProviderError, isFreeAIAvailable } from "@/lib/llm";
@@ -34,6 +37,10 @@ const HARD_MAX_MESSAGES = 64;
 const MAX_INPUT_CHARS = 64_000; // ≈16k tokens worst case, way past a real interview
 const MAX_BODY_BYTES = 512_000;
 const MAX_OUTPUT_TOKENS = 400; // interview replies are short
+
+// Reading the answers out of an unfinished interview: somebody is waiting.
+const MAX_ANSWERS_TOKENS = 800;
+const ANSWERS_TIMEOUT_MS = 8_000;
 
 const refuse = (status: number, error: string, message: string) =>
   Response.json({ error, message }, { status });
@@ -56,6 +63,8 @@ export async function POST(req: Request) {
 
   const body = (await readJson(req, MAX_BODY_BYTES)) as {
     messages?: UIMessage[];
+    /** Don't go on talking: return the answers given so far. */
+    readAnswers?: boolean;
   } | null;
   if (!Array.isArray(body?.messages)) {
     return refuse(400, "bad_request", "That message couldn't be read — please try again.");
@@ -76,8 +85,10 @@ export async function POST(req: Request) {
     );
   }
 
-  const system =
-    messages.length > MAX_MESSAGES
+  const readAnswers = body.readAnswers === true;
+  const system = readAnswers
+    ? READ_ANSWERS_PROMPT
+    : messages.length > MAX_MESSAGES
       ? ONBOARDING_SYSTEM_PROMPT + WRAP_UP_SUFFIX
       : hasAskedTwice(messages)
         ? ONBOARDING_SYSTEM_PROMPT + ASKED_TWICE_SUFFIX
@@ -85,7 +96,8 @@ export async function POST(req: Request) {
 
   const allowance = await allowanceForVisitor(req.headers);
   const meter = await allowance.open(
-    Math.ceil((size + system.length) / 4) + MAX_OUTPUT_TOKENS,
+    Math.ceil((size + system.length) / 4) +
+      (readAnswers ? MAX_ANSWERS_TOKENS : MAX_OUTPUT_TOKENS),
   );
   if (!meter) {
     return refuse(
@@ -93,6 +105,33 @@ export async function POST(req: Request) {
       "daily_limit",
       "Today's free chat allowance is used up. You can go to your workspace now, or come back tomorrow.",
     );
+  }
+
+  if (readAnswers) {
+    try {
+      const reading = streamText({
+        model: freeModel(),
+        system,
+        prompt: interviewTranscript(messages),
+        maxOutputTokens: MAX_ANSWERS_TOKENS,
+        maxRetries: 0,
+        abortSignal: AbortSignal.any([
+          req.signal,
+          AbortSignal.timeout(ANSWERS_TIMEOUT_MS),
+        ]),
+        onStepEnd: ({ usage }) => meter.add(usage.totalTokens),
+        onError: () => {}, // thrown below, without the SDK logging the text
+      });
+      return Response.json({ profile: parseAnswers(await reading.text) });
+    } catch (error) {
+      return refuse(
+        502,
+        "answers_unavailable",
+        friendlyProviderError(error, "gateway"),
+      );
+    } finally {
+      waitUntil(meter.close());
+    }
   }
 
   const result = streamText({

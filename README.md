@@ -97,3 +97,17 @@ optional: without the GitHub values, signing in says that it isn't set up yet.
 The moment the site runs under another address than uniteducation.net it tells
 search engines not to index it. To allow signing in there, add the address to
 `ALLOWED_HOSTS`.
+
+Before the site goes live:
+
+1. Give the Worker its final name in `cloudflare.config.ts` and connect the
+   domain. A new name is a new Worker without secrets, sessions and counters,
+   unless it is renamed in Cloudflare first.
+2. Set the secrets, with the callback and setup addresses of the GitHub App on
+   the final domain.
+3. Set a spending limit on the AI Gateway.
+4. Have the privacy policy and the terms approved, and set their date
+   (`lastUpdated` in `src/content/terms/`).
+5. Sign in, create a workspace and ask the assistant something, once with the
+   real keys. Send the newsletter form once.
+6. Remove `vercel.json` when nothing is deployed there any more.

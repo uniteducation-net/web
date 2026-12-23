@@ -24,8 +24,20 @@ const PROFILE = {
   schedule: "two hours a week",
 };
 
+const NOTHING = Object.fromEntries(
+  Object.keys(PROFILE).map((key) => [key, null]),
+);
+
 /** The delta of the answer. "call <tool> <json>" in the chat runs a tool. */
 function answer({ messages, chat_template_kwargs }: ChatInput): object {
+  if (textOf(messages[0].content).includes("unfinished interview")) {
+    const said = textOf(messages[messages.length - 1].content);
+    if (said.includes("break the reading")) return { content: "No idea." };
+    const name = /I am (\w+)/.exec(said)?.[1] ?? null;
+    return {
+      content: `\`\`\`json\n${JSON.stringify({ ...NOTHING, name })}\n\`\`\``,
+    };
+  }
   if (chat_template_kwargs?.enable_thinking !== false)
     return { content: "The model was asked to think." };
   const last = messages[messages.length - 1];

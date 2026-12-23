@@ -60,6 +60,59 @@ test("an answer without text says so, and hides the model's thoughts", async ({
   await expect(page.getByText("You said: hello")).toBeVisible();
 });
 
+test("leaving the interview early keeps the answers", async ({ page }) => {
+  await page.goto("/workspace/start");
+  await interactive(page);
+  const input = page.getByPlaceholder("Type your answer…");
+  await input.fill("I am Grace");
+  await input.press("Enter");
+  await expect(page.getByText("You said: I am Grace")).toBeVisible();
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/chat", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Go to workspace" }).click();
+  await expect(
+    page.getByRole("button", { name: "Reading your answers…" }),
+  ).toBeDisabled();
+  release();
+  await page.waitForURL("**/workspace/template");
+  await expect(page.getByText("Welcome, Grace!").first()).toBeVisible();
+});
+
+test("answers that can't be read never block the way", async ({ page }) => {
+  await page.goto("/workspace/start");
+  await interactive(page);
+  const input = page.getByPlaceholder("Type your answer…");
+  await input.fill("break the reading");
+  await input.press("Enter");
+  await expect(page.getByText("You said: break the reading")).toBeVisible();
+  await page.getByRole("button", { name: "Go to workspace" }).click();
+  await page.waitForURL("**/workspace/template");
+  await expect(page.getByText("Welcome, Teacher!").first()).toBeVisible();
+});
+
+test("answers from an unfinished interview reach the new repo", async ({
+  page,
+}) => {
+  const login = newLogin();
+  await signIn(page, login);
+  await page.goto("/workspace/start");
+  await interactive(page);
+  const input = page.getByPlaceholder("Type your answer…");
+  await input.fill("I am Grace");
+  await input.press("Enter");
+  await expect(page.getByText("You said: I am Grace")).toBeVisible();
+  await page.getByRole("button", { name: "Go to workspace" }).click();
+  await page.waitForURL("**/workspace");
+  expect(await github.readFile(login, "00-Profile/profile.md")).toContain(
+    "Grace",
+  );
+});
+
 test("an interviewer who asks the same thing twice is told to move on", async ({
   page,
 }) => {

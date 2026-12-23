@@ -1,6 +1,10 @@
 import type { UIMessage } from "ai";
 import { describe, expect, it } from "vitest";
-import { hasAskedTwice } from "./onboarding";
+import {
+  hasAskedTwice,
+  interviewTranscript,
+  parseAnswers,
+} from "./onboarding";
 
 /** A conversation, beginning with the assistant. */
 const talk = (...texts: string[]): UIMessage[] =>
@@ -56,5 +60,45 @@ describe("hasAskedTwice", () => {
 
   it("ignores what the teacher repeats, and messages without a question", () => {
     expect(hasAskedTwice(talk("Hallo!", "Was?", "Hallo!", "Was?"))).toBe(false);
+  });
+});
+
+describe("parseAnswers", () => {
+  const ada = {
+    name: "Ada",
+    ageGroup: null,
+    workedWithChildren: null,
+    background: "Lehramt studiert",
+    teachingWhatWhere: null,
+    schedule: null,
+  };
+
+  it("finds the profile, with or without text around it", () => {
+    expect(parseAnswers(JSON.stringify(ada))).toEqual(ada);
+    expect(
+      parseAnswers(`Here:\n\`\`\`json\n${JSON.stringify(ada)}\n\`\`\``),
+    ).toEqual(ada);
+  });
+
+  it("turns missing, empty and wrong fields into null", () => {
+    expect(
+      parseAnswers('{"name":"Ada","background":"Lehramt studiert","schedule":""}'),
+    ).toEqual(ada);
+    expect(
+      parseAnswers(JSON.stringify({ ...ada, ageGroup: 7, extra: "x" })),
+    ).toEqual(ada);
+  });
+
+  it("is null without a usable answer", () => {
+    for (const reply of ["", "No idea.", "{broken}", "[]", '{"name":null}'])
+      expect(parseAnswers(reply), reply).toBeNull();
+  });
+});
+
+describe("interviewTranscript", () => {
+  it("says who said what", () => {
+    expect(interviewTranscript(talk("Name?", 'Ada "A"'))).toBe(
+      '[{"interviewer":"Name?"},{"teacher":"Ada \\"A\\""}]',
+    );
   });
 });

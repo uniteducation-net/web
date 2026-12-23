@@ -30,9 +30,11 @@ import { LegalLinks } from "@/components/legal-links";
 import { Logo } from "@/components/logo";
 import type { SessionUser } from "@/lib/session";
 import {
-  ONBOARDING_DRAFT_KEY,
   draftProfile,
+  hasUnreadAnswers,
   readOnboardingDraft,
+  saveOnboardingDraft,
+  withAnswersSoFar,
 } from "@/lib/onboarding-draft";
 import { describeCreateError, type CreateErrorCopy } from "@/lib/create-error";
 import { CreateProgress } from "@/components/workspace/create-progress";
@@ -103,6 +105,9 @@ export function OnboardingScreen({
   // Provisioning state (07): the create call runs template generation +
   // personalization, so it can take several seconds.
   const [creating, setCreating] = useState(false);
+  // Going to the workspace before the interview is over: the answers so far
+  // are being read from the conversation.
+  const [readingAnswers, setReadingAnswers] = useState(false);
   const [createError, setCreateError] = useState<CreateErrorCopy | null>(null);
   // Staged progress for the full-screen overlay (CreateProgress): which
   // phase of the connect → create → seed → open chain is running.
@@ -138,23 +143,12 @@ export function OnboardingScreen({
   // durable copy lives in the repo via "Save this chat" (11).
   useEffect(() => {
     if (!restoredRef.current) return;
-    try {
-      window.localStorage.setItem(ONBOARDING_DRAFT_KEY, JSON.stringify(messages));
-    } catch {
-      // Storage full/unavailable — the draft is a convenience, not critical.
-    }
+    saveOnboardingDraft(messages);
   }, [messages]);
-
-  // Readiness signal (05 step 5): the chat API appends a `data-profile` part
-  // when the interviewer is done (06 step 4). Latest one wins.
-  const profile: OnboardingProfile | null = useMemo(
-    () => draftProfile(messages),
-    [messages],
-  );
 
   const handleSubmit = (message: PromptInputMessage) => {
     const text = message.text.trim();
-    if (!text || busy) return;
+    if (!text || busy || readingAnswers) return;
     sendMessage({ text });
   };
 
@@ -176,6 +170,17 @@ export function OnboardingScreen({
   };
 
   const goToWorkspace = async () => {
+    if (creating || readingAnswers) return;
+    let draft = messages;
+    if (hasUnreadAnswers(messages)) {
+      setReadingAnswers(true);
+      draft = await withAnswersSoFar(messages);
+      // Saved here as well: the next page may read it before React renders.
+      saveOnboardingDraft(draft);
+      setMessages(draft);
+      setReadingAnswers(false);
+    }
+
     if (!authenticated) {
       // Anonymous visitors get the local template workspace (17) — no OAuth
       // wall. The draft chat survives in localStorage: the template reads
@@ -183,11 +188,10 @@ export function OnboardingScreen({
       router.push("/workspace/template");
       return;
     }
-    if (creating) return;
 
     // Provision (07): create + personalize the teacher's repo, then hard-nav
     // to /workspace — the guard (04) finds the repo and renders the shell.
-    // Without a finished interview the workspace is seeded from EMPTY_PROFILE.
+    // Without any answer the workspace is seeded from EMPTY_PROFILE.
     // Two attempts max: a recoverable auth/coverage failure opens the small
     // GitHub window (lib/auth-popup.ts) and retries ONCE — the main page
     // never navigates away.
@@ -198,7 +202,7 @@ export function OnboardingScreen({
       for (let attempt = 0; attempt < 2; attempt++) {
         setCreateStage("creating");
         const res = await postJson("/api/workspace/create", {
-          profile: profile ?? EMPTY_PROFILE,
+          profile: draftProfile(draft) ?? EMPTY_PROFILE,
         });
         const data = (await res.json().catch(() => ({}))) as {
           error?: string;
@@ -284,9 +288,13 @@ export function OnboardingScreen({
           variant="outline"
           size="sm"
           onClick={goToWorkspace}
-          disabled={busy || creating}
+          disabled={busy || creating || readingAnswers}
         >
-          {creating ? "Creating your workspace…" : "Go to workspace"}
+          {creating
+            ? "Creating your workspace…"
+            : readingAnswers
+              ? "Reading your answers…"
+              : "Go to workspace"}
           <ArrowRight className="size-4" />
         </Button>
       </div>
