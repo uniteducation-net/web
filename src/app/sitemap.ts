@@ -1,11 +1,12 @@
 import type { MetadataRoute } from "next";
+import { i18n } from "@/i18n-config";
 import {
   getContent,
   getSlugs,
   isDraft,
   type ContentType,
 } from "@/lib/content";
-import { getResourcesSnapshot } from "@/lib/resources-graph";
+import { getResourcesSnapshot, isPublishedResource } from "@/lib/resources-graph";
 import { siteUrl } from "@/lib/site";
 
 const STATIC_ROUTES = [
@@ -16,8 +17,10 @@ const STATIC_ROUTES = [
   "/events",
   "/get-involved",
   "/get-involved/volunteer",
+  "/get-involved/volunteer/join",
   "/get-involved/partner",
   "/get-involved/membership",
+  "/get-involved/membership/join",
   "/get-involved/donate",
   "/get-involved/share-knowledge",
   "/terms",
@@ -25,9 +28,8 @@ const STATIC_ROUTES = [
 
 const CONTENT_TYPES: ContentType[] = ["team", "updates", "events", "terms"];
 
-// Regenerate at most every 5 min (mirrors the resources snapshot TTL): a
-// GitHub hiccup at build time must not freeze a doc-less sitemap.
-export const revalidate = 300;
+// Built per request, so it always carries the current resources snapshot.
+export const dynamic = "force-dynamic";
 
 /** hreflang cluster for a localized route — slugs are identical across
  *  locales by design, so every route exists in both languages. */
@@ -53,27 +55,33 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [];
 
   for (const route of STATIC_ROUTES) {
-    entries.push({
-      url: `${siteUrl}/en${route}`,
-      alternates: { languages: languagesFor(route) },
-      changeFrequency: route === "" ? "weekly" : "monthly",
-      priority: route === "" ? 1 : 0.7,
-    });
+    for (const lang of i18n.locales) {
+      entries.push({
+        url: `${siteUrl}/${lang}${route}`,
+        alternates: { languages: languagesFor(route) },
+        changeFrequency: route === "" ? "weekly" : "monthly",
+        priority: route === "" ? 1 : 0.7,
+      });
+    }
   }
 
   for (const type of CONTENT_TYPES) {
     for (const slug of getSlugs(type)) {
       const entry = await getContent(type, slug, "en");
       if (isDraft(entry)) continue;
-      entries.push({
-        url: `${siteUrl}/en/${type}/${slug}`,
-        lastModified: entry
-          ? contentDate(entry.frontmatter as unknown as Record<string, unknown>)
-          : undefined,
-        alternates: { languages: languagesFor(`/${type}/${slug}`) },
-        changeFrequency: "monthly",
-        priority: 0.5,
-      });
+      for (const lang of i18n.locales) {
+        entries.push({
+          url: `${siteUrl}/${lang}/${type}/${slug}`,
+          lastModified: entry
+            ? contentDate(
+                entry.frontmatter as unknown as Record<string, unknown>,
+              )
+            : undefined,
+          alternates: { languages: languagesFor(`/${type}/${slug}`) },
+          changeFrequency: "monthly",
+          priority: 0.5,
+        });
+      }
     }
   }
 
@@ -89,12 +97,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   });
 
-  // Every resource doc — the explorer's interactive tree is not crawlable on
-  // its own, so the sitemap (plus the on-page index) carries the full list.
-  // A GitHub hiccup must never break the sitemap: skip silently.
+  // The explorer's interactive tree is not crawlable on its own, so the
+  // sitemap (plus the on-page index) carries every published document. No
+  // snapshot must never break the sitemap: skip silently.
   const snapshot = await getResourcesSnapshot();
   if (snapshot.status === "ready") {
-    for (const doc of snapshot.data.docs) {
+    for (const doc of snapshot.data.docs.filter(isPublishedResource)) {
       entries.push({
         url: `${siteUrl}${doc.href}`,
         changeFrequency: "weekly",

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { hasLocale } from "@/i18n-config";
 import { getContent, getSlugs } from "@/lib/content";
+import { sharePhoto } from "@/lib/media";
 import { localeAlternates } from "@/lib/site";
 import { getDictionary } from "../../dictionaries";
 import { TeamMemberProfile } from "../_components/team-member-profile";
@@ -28,15 +29,13 @@ export async function generateMetadata({
 }: PageProps<"/[lang]/team/[slug]">): Promise<Metadata> {
   const { lang, entry } = await load(params);
   const { frontmatter } = entry;
-  const endpoint = process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT;
   return {
     title: frontmatter.name,
     description: frontmatter.role,
     alternates: localeAlternates(lang, `/team/${entry.slug}`),
-    openGraph:
-      endpoint && frontmatter.image
-        ? { images: [`${endpoint.replace(/\/$/, "")}${frontmatter.image}`] }
-        : undefined,
+    openGraph: frontmatter.image
+      ? { images: [sharePhoto(frontmatter.image)] }
+      : undefined,
   };
 }
 

@@ -1,6 +1,6 @@
-import { Image } from "@imagekit/next";
 import Link from "next/link";
 
+import { MediaImage } from "@/components/media-image";
 import type { Locale } from "@/i18n-config";
 import type { ContentEntry, TeamFrontmatter } from "@/lib/content";
 import { cn } from "@/lib/utils";
@@ -56,10 +56,9 @@ const AboutTeam = ({ members, locale, dict, className }: AboutTeamProps) => {
                   className="group relative block aspect-[3/4] bg-muted"
                 >
                   {frontmatter.image && (
-                    <Image
+                    <MediaImage
                       src={frontmatter.image}
                       alt={frontmatter.name}
-                      fill
                       sizes={IMAGE_SIZES}
                       className={cn(
                         "object-cover object-top transition-opacity duration-300",
@@ -68,10 +67,9 @@ const AboutTeam = ({ members, locale, dict, className }: AboutTeamProps) => {
                     />
                   )}
                   {frontmatter.hoverImage && (
-                    <Image
+                    <MediaImage
                       src={frontmatter.hoverImage}
                       alt=""
-                      fill
                       sizes={IMAGE_SIZES}
                       className="object-cover object-top opacity-0 transition-opacity duration-300 group-hover:opacity-100"
                     />

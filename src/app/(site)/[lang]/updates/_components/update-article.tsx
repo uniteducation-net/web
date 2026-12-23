@@ -1,8 +1,8 @@
-import { Image } from "@imagekit/next";
 import { Clock, Home } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { MediaImage } from "@/components/media-image";
 import { IllustrationImage } from "@/components/illustration-image";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -23,7 +23,7 @@ interface UpdateArticleAuthor {
   name: string;
   /** Team member page slug — the author name links to it. */
   slug: string;
-  /** ImageKit path relative to the urlEndpoint. */
+  /** Media path (see src/lib/media.ts). */
   image?: string;
 }
 
@@ -45,8 +45,7 @@ interface UpdateArticleProps {
   date: string;
   readingTime: number;
   author?: UpdateArticleAuthor;
-  /** Cover shown in a contain box under the header — ImageKit path relative
-   *  to the urlEndpoint. */
+  /** Cover shown in a contain box under the header — a media path. */
   cover?: string;
   /** Crop anchor for raster covers (CSS object-position); default "center". */
   coverPosition?: "top" | "center" | "bottom";
@@ -115,10 +114,9 @@ const UpdateArticle = ({
             <>
               <Avatar className="h-8 w-8 overflow-hidden border">
                 {author.image ? (
-                  <Image
+                  <MediaImage
                     src={author.image}
                     alt={author.name}
-                    fill
                     sizes="32px"
                     className="object-cover"
                   />

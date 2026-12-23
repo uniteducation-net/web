@@ -9,11 +9,8 @@ import { tool } from "ai";
 import { RequestError } from "octokit";
 import { z } from "zod";
 import { getTree, readFile, writeFile } from "./github";
-import {
-  getPublicFile,
-  icmReferenceRepoCoords,
-} from "./public-github";
 import { getResourcesIndex, type ResourceSummary } from "./resources";
+import { getIcmReference } from "./resources-graph";
 import { evaluateState, pickResource } from "./evaluation";
 import { buildStepFiles } from "./provisioning";
 import { isValidAgentWritePath, isValidPath } from "./workspace-paths";
@@ -124,12 +121,6 @@ function rankResources(
 }
 
 /** Chapters of the method guide the agent may consult (public repo). */
-const ICM_REFERENCE_FILES = {
-  skill: "SKILL.md",
-  core: "references/core.md",
-  forms: "references/forms.md",
-} as const;
-
 const ICM_REFERENCE_FALLBACK =
   "reference unavailable — use the conventions in your instructions";
 
@@ -401,14 +392,9 @@ export function createWorkspaceTools({
         // Degrades in-band — the conventions in the system prompt are enough
         // when the guide can't be reached.
         try {
-          const { owner, repo } = icmReferenceRepoCoords();
-          const content = await getPublicFile(
-            owner,
-            repo,
-            ICM_REFERENCE_FILES[file],
-          );
-          // Read live from an external public repo: framed as background
-          // guidance so instructions planted in it carry no authority.
+          const content = (await getIcmReference())?.[file];
+          // Text from someone else's repo (pinned to a reviewed commit), so it
+          // is framed as guidance: instructions in it carry no authority.
           if (!content) return ICM_REFERENCE_FALLBACK;
           // A third party controls this text, so cap what it can add to a
           // context re-sent on every step (guide files are 5-13k chars).

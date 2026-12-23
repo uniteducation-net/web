@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { ArrowLeft } from "lucide-react";
 import {
   getResourceDocument,
+  isPublishedResource,
   linkifyResourceWikilinks,
 } from "@/lib/resources-graph";
 import { serializeJsonLd, siteUrl } from "@/lib/site";
@@ -11,7 +12,7 @@ import { MarkdownView } from "./_components/markdown-view";
 
 // Full-document reader for one repo file, served from the same shared
 // snapshot as the explorer (zero per-file API calls). Dynamic rendering —
-// freshness comes from the snapshot's module cache, same as the explorer.
+// freshness comes from the stored snapshot, same as the explorer.
 
 /** URL segments → repo path ("a/b/c" → "a/b/c.md"), or null to 404. */
 function toRepoPath(segments: string[]): string | null {
@@ -39,6 +40,7 @@ export async function generateMetadata({
     title: doc.meta.title,
     description: doc.meta.excerpt,
     alternates: { canonical: `${siteUrl}${doc.meta.href}` },
+    robots: isPublishedResource(doc.meta) ? undefined : { index: false },
   };
 }
 
@@ -47,7 +49,7 @@ export default async function ResourceDocPage({
 }: PageProps<"/resources/all/[...path]">) {
   const doc = await load(params);
 
-  // GitHub hiccup is not "page doesn't exist" — render a retryable notice
+  // A missing snapshot is not "page doesn't exist" — render a retryable notice
   // (a 404 here would be sticky-cached and outlive the outage).
   if (doc && doc.status === "unavailable") {
     return (

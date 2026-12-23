@@ -85,12 +85,16 @@ const CookieBannerCard = ({
 
   return (
     <div
+      role="region"
+      aria-labelledby="cookie-banner-title"
       className={cn(
         "fixed bottom-4 left-4 z-50 w-[calc(100%-2rem)] max-w-sm rounded-xl border border-border bg-card p-4 text-card-foreground shadow-2xl",
         className,
       )}
     >
-      <p className="text-sm font-semibold">{title}</p>
+      <p id="cookie-banner-title" className="text-sm font-semibold">
+        {title}
+      </p>
       <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       <p className="mt-1 text-xs font-medium text-muted-foreground">
         <Link href={privacyHref} className="text-primary hover:underline">
@@ -98,18 +102,27 @@ const CookieBannerCard = ({
         </Link>
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button size="sm" variant="ghost" onClick={rejectAll}>
+        {/* Same weight as "accept": refusing must be just as easy. */}
+        <Button size="sm" onClick={rejectAll}>
           {rejectText}
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => setOpen((v) => !v)}>
-          {open ? hideText : customizeText}
         </Button>
         <Button size="sm" onClick={acceptAll}>
           {acceptText}
         </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          aria-expanded={open}
+          aria-controls="cookie-categories"
+          onClick={() => setOpen((v) => !v)}
+        >
+          {open ? hideText : customizeText}
+        </Button>
       </div>
 
       <div
+        id="cookie-categories"
+        inert={!open}
         className={cn(
           "grid transition-all duration-300 ease-out",
           open

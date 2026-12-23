@@ -1,7 +1,5 @@
 import "server-only";
 
-import fs from "node:fs";
-import path from "node:path";
 import { cache } from "react";
 import type { ComponentType } from "react";
 
@@ -15,13 +13,23 @@ import { i18n, type Locale } from "@/i18n-config";
  * segment. The default-locale (en) file holds all shared fields (media,
  * links, ordering); other locale files only override translatable text.
  * When `<locale>.mdx` is missing entirely, the default locale (en) is used
- * as a fallback. All media lives on ImageKit — frontmatter references are
- * paths relative to the urlEndpoint, rendered with `@imagekit/next`.
+ * as a fallback. Images live in `public/media` — frontmatter refers to them by
+ * the short paths described in src/lib/media.ts.
+ *
+ * A Worker has no file system: Vite indexes the folder at build time
+ * (import.meta.glob), so the list below is part of the bundle.
  */
 
 export type ContentType = "updates" | "team" | "terms" | "events" | "milestones";
 
-const CONTENT_DIR = path.join(process.cwd(), "src", "content");
+const MODULES = import.meta.glob("/src/content/*/*/*.mdx");
+const SOURCES = import.meta.glob<string>("/src/content/*/*/*.mdx", {
+  query: "?raw",
+  import: "default",
+});
+
+const contentPath = (type: ContentType, slug: string, locale: Locale) =>
+  `/src/content/${type}/${slug}/${locale}.mdx`;
 
 // ---------------------------------------------------------------------------
 // Frontmatter schemas (parsed by remark-frontmatter + remark-mdx-frontmatter,
@@ -36,7 +44,7 @@ export interface UpdateFrontmatter {
   /** Slug of a team member in src/content/team/ */
   author?: string;
   tags?: string[];
-  /** ImageKit path relative to the urlEndpoint, e.g. "/illustrations/together.svg" */
+  /** Media path, e.g. "/illustrations/together.svg" */
   cover?: string;
   /** Cover crop anchor in the article hero (CSS object-position) — raster
    *  covers only; SVG covers stay centered in their contain box. */
@@ -55,7 +63,7 @@ export interface TeamFrontmatter {
     github?: string;
     website?: string;
   };
-  /** ImageKit paths relative to the urlEndpoint, e.g. "/team/kiarash/kiarash1.jpg" */
+  /** Media paths, e.g. "/team/kiarash/kiarash1.jpg" */
   image?: string;
   hoverImage?: string;
   order?: number;
@@ -97,7 +105,7 @@ export interface MilestoneFrontmatter {
   /** Internal target of the read-more button, e.g. "/updates/launch" —
    *  the locale prefix is added at render time. */
   href: string;
-  /** ImageKit path relative to the urlEndpoint, e.g. "/illustrations/together.svg" */
+  /** Media path, e.g. "/illustrations/together.svg" */
   image: string;
   order?: number;
   draft?: boolean;
@@ -135,64 +143,35 @@ export interface ContentEntry<FM> {
 
 const WORDS_PER_MINUTE = 200;
 
-/** Rough word-count reading time: strips the frontmatter block, counts words
- *  containing at least one letter or digit. */
-const estimateReadingTime = (raw: string): number => {
-  const body = raw.replace(/^---[\s\S]*?---/, "");
+/** Rough word-count reading time: counts words containing at least one letter
+ *  or digit. */
+const estimateReadingTime = (body: string): number => {
   const words = body.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word));
   return Math.max(1, Math.round(words.length / WORDS_PER_MINUTE));
 };
 
-/**
- * Normalize an ImageKit media reference to the pure path relative to the
- * urlEndpoint. Full URLs copied from the ImageKit dashboard (origin and/or
- * endpoint-id prefix) and cache-busting version params like `?updatedAt=`
- * are stripped, so the rendered URL always points at the latest file version.
- */
-const pureImageKitPath = (src: string): string => {
-  const clean = src.split(/[?#]/, 1)[0].trim();
-  if (!/^https?:\/\//.test(clean)) return clean;
+const SLUGS = new Map<string, Set<string>>();
+for (const file of Object.keys(MODULES)) {
+  const [, , , type, slug] = file.split("/");
+  SLUGS.set(type, (SLUGS.get(type) ?? new Set()).add(slug));
+}
 
-  const endpoint = process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT?.replace(
-    /\/$/,
-    "",
-  );
-  if (endpoint && clean.startsWith(endpoint)) {
-    const p = clean.slice(endpoint.length);
-    return p.startsWith("/") ? p : `/${p}`;
-  }
-  // ik.imagekit.io URLs carry the endpoint id as the first path segment.
-  const { pathname, host } = new URL(clean);
-  return host.endsWith("imagekit.io")
-    ? pathname.replace(/^\/[^/]+(?=\/)/, "")
-    : pathname;
+/** Folder names = slugs, for all content of a type. */
+export const getSlugs = (type: ContentType): string[] => [
+  ...(SLUGS.get(type) ?? []),
+];
+
+/** The MDX source of one item without frontmatter, null when that locale has
+ *  no file of its own. */
+export const getSource = async (
+  type: ContentType,
+  slug: string,
+  locale: Locale,
+): Promise<string | null> => {
+  const load = SOURCES[contentPath(type, slug, locale)];
+  if (!load) return null;
+  return (await load()).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "").trim();
 };
-
-/** Frontmatter keys holding ImageKit references (shared across types). */
-const MEDIA_KEYS = ["image", "hoverImage", "cover"] as const;
-
-const normalizeMediaPaths = <FM>(frontmatter: FM): FM => {
-  const fm = { ...frontmatter } as Record<string, unknown>;
-  for (const key of MEDIA_KEYS) {
-    if (typeof fm[key] === "string") {
-      fm[key] = pureImageKitPath(fm[key]);
-    }
-  }
-  return fm as FM;
-};
-
-/** Directory names = slugs, for all content of a type. Runs at build time. */
-export const getSlugs = cache((type: ContentType): string[] => {
-  const dir = path.join(CONTENT_DIR, type);
-  if (!fs.existsSync(dir)) return [];
-  return fs
-    .readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name);
-});
-
-const localeFile = (type: ContentType, slug: string, locale: Locale) =>
-  path.join(CONTENT_DIR, type, slug, `${locale}.mdx`);
 
 /** Load one content item, falling back to the default locale. Null if the
  *  slug does not exist at all. Memoized per request via React cache().
@@ -207,35 +186,32 @@ export const getContent = cache(
     slug: string,
     locale: Locale,
   ): Promise<ContentEntry<Frontmatter<T>> | null> => {
-    const resolvedLocale = fs.existsSync(localeFile(type, slug, locale))
+    const has = (l: Locale) => contentPath(type, slug, l) in MODULES;
+    const resolvedLocale = has(locale)
       ? locale
-      : fs.existsSync(localeFile(type, slug, i18n.defaultLocale))
+      : has(i18n.defaultLocale)
         ? i18n.defaultLocale
         : null;
     if (!resolvedLocale) return null;
 
     const load = async (l: Locale) =>
-      (await import(`@/content/${type}/${slug}/${l}.mdx`)) as MdxModule<
+      (await MODULES[contentPath(type, slug, l)]()) as MdxModule<
         Frontmatter<T>
       >;
 
-    const mod = await load(resolvedLocale);
-    const base =
-      resolvedLocale !== i18n.defaultLocale &&
-      fs.existsSync(localeFile(type, slug, i18n.defaultLocale))
-        ? await load(i18n.defaultLocale)
-        : null;
+    const [mod, base, source] = await Promise.all([
+      load(resolvedLocale),
+      resolvedLocale !== i18n.defaultLocale && has(i18n.defaultLocale)
+        ? load(i18n.defaultLocale)
+        : null,
+      getSource(type, slug, resolvedLocale),
+    ]);
 
     return {
       slug,
       locale: resolvedLocale,
-      frontmatter: normalizeMediaPaths({
-        ...base?.frontmatter,
-        ...mod.frontmatter,
-      }),
-      readingTime: estimateReadingTime(
-        fs.readFileSync(localeFile(type, slug, resolvedLocale), "utf8"),
-      ),
+      frontmatter: { ...base?.frontmatter, ...mod.frontmatter },
+      readingTime: estimateReadingTime(source ?? ""),
       Content: mod.default,
     };
   },

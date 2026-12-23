@@ -1,8 +1,8 @@
-import { Image } from "@imagekit/next";
 import { Globe } from "lucide-react";
 import Link from "next/link";
 import { FaGithub, FaLinkedin } from "react-icons/fa6";
 
+import { MediaImage } from "@/components/media-image";
 import { TagList } from "@/components/content/tag-list";
 import type { Locale } from "@/i18n-config";
 import type { ContentEntry, TeamFrontmatter } from "@/lib/content";
@@ -28,10 +28,9 @@ const TeamCard = ({ entry, locale }: TeamCardProps) => {
         className="relative block aspect-[4/5] overflow-hidden rounded-xl bg-muted"
       >
         {frontmatter.image && (
-          <Image
+          <MediaImage
             src={frontmatter.image}
             alt={frontmatter.name}
-            fill
             sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
             className={cn(
               "object-cover object-top transition-opacity duration-300",
@@ -40,10 +39,9 @@ const TeamCard = ({ entry, locale }: TeamCardProps) => {
           />
         )}
         {frontmatter.hoverImage && (
-          <Image
+          <MediaImage
             src={frontmatter.hoverImage}
             alt=""
-            fill
             sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
             className="object-cover object-top opacity-0 transition-opacity duration-300 group-hover:opacity-100"
           />

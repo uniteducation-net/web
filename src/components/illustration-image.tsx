@@ -1,9 +1,9 @@
-import { Image } from "@imagekit/next";
 
+import { MediaImage } from "@/components/media-image";
 import { cn } from "@/lib/utils";
 
 interface IllustrationImageProps {
-  /** ImageKit path, e.g. "/illustrations/educator.svg". */
+  /** Media path, e.g. "/illustrations/educator.svg". */
   src: string;
   alt: string;
   /** Sizing wrapper classes — set aspect ratio / height here (e.g. "aspect-video w-full"). */
@@ -17,10 +17,8 @@ interface IllustrationImageProps {
 }
 
 /**
- * Images from ImageKit, rendered with `fill` inside a sized wrapper so they
- * scale to any container without distortion or width/height aspect-ratio
- * warnings. SVGs are served as-is (unoptimized — resizing a vector is wasted
- * transformation); raster images go through the ImageKit optimizer.
+ * Site image inside its own sized wrapper: scales to any container without
+ * distortion.
  */
 const IllustrationImage = ({
   src,
@@ -32,12 +30,10 @@ const IllustrationImage = ({
 }: IllustrationImageProps) => {
   return (
     <div className={cn("relative overflow-hidden", className)}>
-      <Image
+      <MediaImage
         src={src}
         alt={alt}
-        fill
         sizes={sizes ?? "100vw"}
-        unoptimized={src.endsWith(".svg")}
         priority={priority}
         className={cn("object-contain", imageClassName)}
       />

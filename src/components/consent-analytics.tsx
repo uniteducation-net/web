@@ -1,18 +1,13 @@
-"use client";
-
-import { Analytics } from "@vercel/analytics/next";
-
-import { getConsent } from "@/lib/consent";
+import { AnalyticsBeacon } from "./analytics-beacon";
 
 /**
- * Vercel Analytics gated by the "analytics" consent category. beforeSend runs
- * at send time for every event, so reading the live consent record makes both
- * granting AND revoking take effect immediately — without remounting or
- * reloading (Vercel's documented opt-out pattern). The script asset itself is
- * same-origin in production (/_vercel/insights/*); it just never emits.
+ * Cloudflare Web Analytics, off unless the Worker variable
+ * CF_WEB_ANALYTICS_TOKEN is set — and then only after the visitor agreed to
+ * the "analytics" category.
  */
-const ConsentAnalytics = () => (
-  <Analytics beforeSend={(event) => (getConsent().analytics ? event : null)} />
-);
+const ConsentAnalytics = () => {
+  const token = process.env.CF_WEB_ANALYTICS_TOKEN;
+  return token ? <AnalyticsBeacon token={token} /> : null;
+};
 
 export { ConsentAnalytics };

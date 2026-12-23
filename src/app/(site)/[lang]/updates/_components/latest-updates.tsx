@@ -13,7 +13,7 @@ export interface LatestUpdatePost {
   /** Pre-formatted, localized date string. */
   published: string;
   href: string;
-  /** ImageKit path relative to the urlEndpoint. */
+  /** Media path (see src/lib/media.ts). */
   image?: string;
 }
 

@@ -1,24 +1,39 @@
-import { Geist_Mono, Inter, Nunito, Poppins } from "next/font/google";
+import localFont from "next/font/local";
 
-const poppins = Poppins({
+// The font files live in this repo (Latin subset, SIL Open Font License, see
+// src/fonts/LICENSE-*.txt), so neither a visitor nor the build ever contacts
+// Google.
+
+const poppins = localFont({
   variable: "--font-poppins",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  display: "swap",
+  src: [
+    { path: "../fonts/poppins-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "../fonts/poppins-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "../fonts/poppins-latin-600-normal.woff2", weight: "600", style: "normal" },
+    { path: "../fonts/poppins-latin-700-normal.woff2", weight: "700", style: "normal" },
+  ],
 });
 
-const nunito = Nunito({
+const nunito = localFont({
   variable: "--font-nunito",
-  subsets: ["latin"],
+  display: "swap",
+  src: "../fonts/nunito-latin-wght-normal.woff2",
+  weight: "200 1000",
 });
 
-const inter = Inter({
+const inter = localFont({
   variable: "--font-inter",
-  subsets: ["latin"],
+  display: "swap",
+  src: "../fonts/inter-latin-wght-normal.woff2",
+  weight: "100 900",
 });
 
-const geistMono = Geist_Mono({
+const geistMono = localFont({
   variable: "--font-geist-mono",
-  subsets: ["latin"],
+  display: "swap",
+  src: "../fonts/geist-mono-latin-wght-normal.woff2",
+  weight: "100 900",
 });
 
 export const fontVariables = `${poppins.variable} ${nunito.variable} ${inter.variable} ${geistMono.variable}`;

@@ -13,9 +13,6 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { cjk } from "@streamdown/cjk";
-import { code } from "@streamdown/code";
-import { math } from "@streamdown/math";
-import { mermaid } from "@streamdown/mermaid";
 import type { UIMessage } from "ai";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import type { ComponentProps, HTMLAttributes, ReactElement } from "react";
@@ -321,7 +318,35 @@ export const MessageBranchPage = ({
 
 export type MessageResponseProps = ComponentProps<typeof Streamdown>;
 
-const streamdownPlugins = { cjk, code, math, mermaid };
+type Plugins = ComponentProps<typeof Streamdown>["plugins"];
+
+const basePlugins: Plugins = { cjk };
+let allPlugins: Plugins | null = null;
+
+/** Code blocks, diagrams (both fenced) and formulas. */
+const NEEDS_RICH_PLUGINS = /```|~~~|\$\$/;
+
+const usePlugins = (text: unknown): Plugins => {
+  const [plugins, setPlugins] = useState<Plugins>(allPlugins ?? basePlugins);
+  const needed = typeof text === "string" && NEEDS_RICH_PLUGINS.test(text);
+
+  useEffect(() => {
+    // The SSR check keeps the libraries out of the Worker bundle.
+    if (import.meta.env.SSR || !needed || plugins !== basePlugins) return;
+    let active = true;
+    import("./markdown-plugins")
+      .then(({ richPlugins }) => {
+        allPlugins = { cjk, ...richPlugins };
+        if (active) setPlugins(allPlugins);
+      })
+      .catch(() => {}); // the message stays readable as plain markdown
+    return () => {
+      active = false;
+    };
+  }, [needed, plugins]);
+
+  return plugins;
+};
 
 export const MessageResponse = memo(
   ({ className, ...props }: MessageResponseProps) => (
@@ -330,7 +355,7 @@ export const MessageResponse = memo(
         "size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
         className
       )}
-      plugins={streamdownPlugins}
+      plugins={usePlugins(props.children)}
       {...props}
     />
   ),

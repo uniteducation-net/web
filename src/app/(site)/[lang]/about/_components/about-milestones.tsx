@@ -29,7 +29,7 @@ export interface MilestoneItem {
   buttonText: string;
   /** Internal path — rendered with the locale prefix. */
   href: string;
-  /** ImageKit path relative to the urlEndpoint. */
+  /** Media path (see src/lib/media.ts). */
   image: string;
 }
 

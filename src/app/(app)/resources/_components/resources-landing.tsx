@@ -1,7 +1,7 @@
-import { Image } from "@imagekit/next";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 
+import { MediaImage } from "@/components/media-image";
 import { Button } from "@/components/ui/button";
 
 import { ChatDemo } from "./chat-demo";
@@ -9,12 +9,8 @@ import { GraphDemo } from "./graph-demo";
 import { ResourceCard } from "./resource-card";
 
 // The /resources landing section, adopted from the feature37 shadcn block:
-// same 5-col mosaic shell, but the image holders are now live demos and the
-// cells are whole-card links. Card 3 uses @imagekit/next directly (not
-// IllustrationImage) because the left-focused crop must come from an ImageKit
-// transformation — IllustrationImage serves .svg unoptimized (orig-true),
-// which would silently drop it. Requires an ImageKit provider ancestor (the
-// resources root layout has none — page.tsx wraps one).
+// same 5-col mosaic shell, but the image holders are live demos and the
+// cells are whole-card links.
 const ResourcesLanding = () => {
   return (
     <section className="py-16 md:py-32">
@@ -58,20 +54,11 @@ const ResourcesLanding = () => {
             className="md:col-span-2"
           >
             <div className="relative aspect-video max-h-72 w-full overflow-hidden">
-              <Image
+              <MediaImage
                 src="/illustrations/my-files.svg"
                 alt=""
-                fill
                 sizes="(min-width: 768px) 40vw, 100vw"
-                transformation={[
-                  {
-                    width: 800,
-                    height: 450,
-                    crop: "maintain_ratio",
-                    focus: "left",
-                  },
-                ]}
-                className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                className="object-cover object-left transition-transform duration-500 group-hover:scale-[1.03]"
               />
             </div>
           </ResourceCard>

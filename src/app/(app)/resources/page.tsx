@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 
-import { ImageKitClientProvider } from "@/components/imagekit-provider";
 import { siteUrl } from "@/lib/site";
 
 import { ResourcesLanding } from "./_components/resources-landing";
@@ -13,12 +12,6 @@ export const metadata: Metadata = {
   alternates: { canonical: `${siteUrl}/resources` },
 };
 
-// The resources root layout has no ImageKit provider (unlike the site tree),
-// so the landing page wraps its own — same pattern as resources/not-found.tsx.
 export default function ResourcesPage() {
-  return (
-    <ImageKitClientProvider>
-      <ResourcesLanding />
-    </ImageKitClientProvider>
-  );
+  return <ResourcesLanding />;
 }

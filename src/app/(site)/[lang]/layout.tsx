@@ -4,9 +4,9 @@ import { ConsentAnalytics } from "@/components/consent-analytics";
 import { CookieBanner } from "@/components/cookie-banner";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
-import { ImageKitClientProvider } from "@/components/imagekit-provider";
 import { hasLocale, i18n } from "@/i18n-config";
 import { fontVariables } from "@/lib/fonts";
+import { shareImage } from "@/lib/media";
 import { serializeJsonLd, siteName, siteUrl } from "@/lib/site";
 import { getDictionary } from "./dictionaries";
 import "../../globals.css";
@@ -27,6 +27,7 @@ export async function generateMetadata({
       siteName,
       type: "website",
       locale: lang === "de" ? "de_DE" : "en_US",
+      images: [shareImage(lang === "de" ? "de" : "en")],
     },
     twitter: { card: "summary_large_image" },
   };
@@ -77,30 +78,28 @@ export default async function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
         />
-        <ImageKitClientProvider>
-          <Header
-            dict={dict.header}
-            languageLabel={dict.common.language}
-            aboutHref={`/${lang}/about`}
-            updatesHref={`/${lang}/updates`}
-            getInvolvedHref={`/${lang}/get-involved`}
-          />
-          <main className="flex-1">{children}</main>
-          <Footer
-            lang={lang}
-            dict={{
-              about: dict.header.about,
-              getInvolved: dict.header.getInvolved,
-              legal: dict.legalOverview.items,
-              tagline: dict.homeHero.subtitle,
-              ...dict.footer,
-            }}
-          />
-          <CookieBanner
-            {...dict.cookieBanner}
-            privacyHref={`/${lang}/terms/privacy`}
-          />
-        </ImageKitClientProvider>
+        <Header
+          dict={dict.header}
+          languageLabel={dict.common.language}
+          aboutHref={`/${lang}/about`}
+          updatesHref={`/${lang}/updates`}
+          getInvolvedHref={`/${lang}/get-involved`}
+        />
+        <main className="flex-1">{children}</main>
+        <Footer
+          lang={lang}
+          dict={{
+            about: dict.header.about,
+            getInvolved: dict.header.getInvolved,
+            legal: dict.legalOverview.items,
+            tagline: dict.homeHero.subtitle,
+            ...dict.footer,
+          }}
+        />
+        <CookieBanner
+          {...dict.cookieBanner}
+          privacyHref={`/${lang}/terms/privacy`}
+        />
         <ConsentAnalytics />
       </body>
     </html>

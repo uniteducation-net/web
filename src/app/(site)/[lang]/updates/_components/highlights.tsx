@@ -16,7 +16,7 @@ export interface HighlightItem {
   slug: string;
   title: string;
   description: string;
-  /** ImageKit path relative to the urlEndpoint. */
+  /** Media path (see src/lib/media.ts). */
   image?: string;
   href: string;
 }

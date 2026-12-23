@@ -18,7 +18,7 @@ import type { TeacherProfile } from "./onboarding";
 import type { ResourceSummary } from "./resources";
 import { CATEGORY_NAMES, type ProfileEvaluation } from "./evaluation";
 import { fetchProviderExcerpt } from "./fetch-provider";
-import { getPublicFile, resourcesRepoCoords } from "./public-github";
+import { getResourceFile } from "./resources-graph";
 import {
   buildProfileFiles,
   buildStartHereContextContract,
@@ -251,8 +251,7 @@ const MAX_NATIVE_EMBED_CHARS = 4000;
  */
 async function resourceSection(resource: ResourceSummary): Promise<string> {
   if (resource.type === "native") {
-    const { owner, repo } = resourcesRepoCoords();
-    const content = await getPublicFile(owner, repo, resource.path);
+    const content = await getResourceFile(resource.path);
     if (content) {
       const body = stripFrontmatter(content).slice(0, MAX_NATIVE_EMBED_CHARS);
       return `${body}\n\n*From the UnitEd resource library — [[${resource.title}]].*`;

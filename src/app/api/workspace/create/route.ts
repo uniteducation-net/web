@@ -37,7 +37,7 @@ import { STEP_FILE_PATH } from "@/lib/template-workspace";
 import { PROFILE_DIR, START_HERE_DIR, isValidPath } from "@/lib/workspace-paths";
 import { getResourcesIndex } from "@/lib/resources";
 import { evaluateProfile, pickResource } from "@/lib/evaluation";
-import { getIcmReference } from "@/lib/public-github";
+import { getIcmReference } from "@/lib/resources-graph";
 import {
   FREE_TIER_DAILY_TOKEN_LIMIT,
   addFairUseTokens,

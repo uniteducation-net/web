@@ -1,4 +1,4 @@
-import { getResourcesSnapshot } from "@/lib/resources-graph";
+import { getResourcesSnapshot, isPublishedResource } from "@/lib/resources-graph";
 import { siteName, siteUrl } from "@/lib/site";
 
 // Served from a route handler (not public/) so the resource list stays live
@@ -34,7 +34,7 @@ export async function GET() {
   const snapshot = await getResourcesSnapshot();
   if (snapshot.status === "ready") {
     lines.push("", "### Documents", "");
-    for (const doc of snapshot.data.docs) {
+    for (const doc of snapshot.data.docs.filter(isPublishedResource)) {
       const suffix = doc.excerpt ? `: ${doc.excerpt}` : "";
       lines.push(`- [${doc.title}](${siteUrl}${doc.href})${suffix}`);
     }

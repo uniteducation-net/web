@@ -1,7 +1,7 @@
-import { Image } from "@imagekit/next";
 import { Globe, Home } from "lucide-react";
 import { FaGithub, FaLinkedin } from "react-icons/fa6";
 
+import { MediaImage } from "@/components/media-image";
 import { TagList } from "@/components/content/tag-list";
 import {
   Breadcrumb,
@@ -110,10 +110,9 @@ const TeamMemberProfile = ({
           <div className="md:col-span-5">
             {frontmatter.image && (
               <div className="group relative aspect-[4/5] overflow-hidden rounded-xl bg-muted">
-                <Image
+                <MediaImage
                   src={frontmatter.image}
                   alt={frontmatter.name}
-                  fill
                   priority
                   sizes="(min-width: 768px) 40vw, 100vw"
                   className={cn(
@@ -122,10 +121,9 @@ const TeamMemberProfile = ({
                   )}
                 />
                 {frontmatter.hoverImage && (
-                  <Image
+                  <MediaImage
                     src={frontmatter.hoverImage}
                     alt=""
-                    fill
                     sizes="(min-width: 768px) 40vw, 100vw"
                     className="object-cover object-top opacity-0 transition-opacity duration-300 group-hover:opacity-100"
                   />

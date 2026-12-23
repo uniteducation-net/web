@@ -1,14 +1,12 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-
 import { i18n } from "@/i18n-config";
 import {
   getContent,
   getSlugs,
+  getSource,
   isDraft,
   type ContentType,
 } from "@/lib/content";
-import { getResourcesSnapshot } from "@/lib/resources-graph";
+import { getResourcesSnapshot, isPublishedResource } from "@/lib/resources-graph";
 import { siteName, siteUrl } from "@/lib/site";
 
 // Full markdown dump for AI agents: every MDX content entry in both locales
@@ -18,8 +16,6 @@ import { siteName, siteUrl } from "@/lib/site";
 // can't freeze an empty resource list.
 export const dynamic = "force-dynamic";
 
-const FRONTMATTER_RE = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/;
-const CONTENT_DIR = join(process.cwd(), "src", "content");
 // Milestones render only inside the about page slider — no standalone URLs.
 const TYPES: { type: ContentType; heading: string }[] = [
   { type: "updates", heading: "Updates" },
@@ -44,15 +40,8 @@ export async function GET() {
       const entry = await getContent(type, slug, "en");
       if (isDraft(entry)) continue;
       for (const lang of i18n.locales) {
-        let raw: string;
-        try {
-          raw = await readFile(
-            join(CONTENT_DIR, type, slug, `${lang}.mdx`),
-            "utf8",
-          );
-        } catch {
-          continue; // locale file missing — page renders the EN fallback
-        }
+        const source = await getSource(type, slug, lang);
+        if (source === null) continue; // the page shows the EN fallback
         const url = `${siteUrl}/${lang}/${type}/${slug}`;
         const fm = entry?.frontmatter as
           | { title?: string; name?: string }
@@ -63,7 +52,7 @@ export async function GET() {
           "",
           `Source: ${url}`,
           "",
-          raw.replace(FRONTMATTER_RE, "").trim(),
+          source,
           "",
         );
       }
@@ -75,7 +64,7 @@ export async function GET() {
   const snapshot = await getResourcesSnapshot();
   if (snapshot.status === "ready") {
     parts.push("# Teaching resources (open collection)", "");
-    for (const doc of snapshot.data.docs) {
+    for (const doc of snapshot.data.docs.filter(isPublishedResource)) {
       const suffix = doc.excerpt ? ` — ${doc.excerpt}` : "";
       parts.push(`- [${doc.title}](${siteUrl}${doc.href})${suffix}`);
     }

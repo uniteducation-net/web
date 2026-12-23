@@ -2,9 +2,9 @@
 // consent-gated feature reads from.
 //
 // Categories:
-// - essential — always on, never stored: the session/oauth_state/fu cookies,
-//   the BotID security challenge, and this consent cookie itself.
-// - analytics — gates Vercel Analytics events (see consent-analytics.tsx).
+// - essential — always on, never stored: the sign-in cookies, the Turnstile
+//   check on forms, and this consent cookie itself.
+// - analytics — loads Cloudflare Web Analytics (see consent-analytics.tsx).
 // - external — GENERAL bucket for ALL third-party content. Every embed that
 //   phones a third party (Tally forms on the join pages, and any future
 //   embed) MUST check this category before loading. Click-to-load
@@ -12,9 +12,9 @@
 //   deliberate click = consenting to that content). Two deliberate
 //   exceptions: the feedback button loads Tally only on click —
 //   user-initiated by design (see feedback-button.tsx) — and the home hero
-//   video (home-hero.tsx), whose thumbnail loads from Google without consent
-//   but whose play button grants external persistently via acceptExternal
-//   (pressing play = consenting to that content).
+//   video (home-hero.tsx), whose play button grants external persistently via
+//   acceptExternal (pressing play = consenting to that content; the cover is
+//   our own file).
 //
 // Storage: a `ue_consent` cookie (JSON, Path=/ so all root layouts share it,
 // 180 days, SameSite=Lax). A cookie rather than localStorage so the record

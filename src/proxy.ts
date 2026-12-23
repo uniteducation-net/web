@@ -27,11 +27,14 @@ export function proxy(request: NextRequest) {
   if (pathnameHasLocale) return;
 
   // Redirect if there is no locale, e.g. /products -> /en/products.
-  // 308 (permanent): the localized URL is the canonical address of the
-  // content, so crawlers transfer signals instead of re-crawling the hop.
+  // Temporary, because the answer depends on the visitor: a permanent one is
+  // remembered by browsers and would pin the first language forever.
   const locale = getLocale(request);
   request.nextUrl.pathname = `/${locale}${pathname}`;
-  return NextResponse.redirect(request.nextUrl, 308);
+  return NextResponse.redirect(request.nextUrl, {
+    status: 307,
+    headers: { Vary: "Accept-Language" },
+  });
 }
 
 export const config = {

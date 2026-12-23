@@ -1,11 +1,11 @@
 /**
- * Single source of truth for the site's absolute URL and brand name —
- * used by the metadata files (robots, sitemap, layouts) and JSON-LD.
- * APP_URL may carry a trailing slash; metadata URLs must not.
+ * Single source of truth for the site's public address and brand name — used
+ * by the metadata files (robots, sitemap, layouts) and JSON-LD. Always the
+ * canonical address, also on other hosts: search engines and shared links
+ * must point there. Only the sign-in return address follows the current host
+ * (src/lib/host.ts).
  */
-export const siteUrl = (
-  process.env.APP_URL ?? "https://uniteducation.net"
-).replace(/\/+$/, "");
+export const siteUrl = "https://uniteducation.net";
 
 export const siteName = "UnitEd";
 

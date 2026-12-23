@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
 import { ConsentAnalytics } from "@/components/consent-analytics";
-import { ImageKitClientProvider } from "@/components/imagekit-provider";
 import { NotFoundView } from "@/components/not-found-view";
 import { fontVariables } from "@/lib/fonts";
 import "./globals.css";
@@ -21,9 +20,7 @@ export default function GlobalNotFound() {
   return (
     <html lang="en" className={`${fontVariables} h-full antialiased`}>
       <body className="min-h-full">
-        <ImageKitClientProvider>
-          <NotFoundView homeHref="/" lang="en" />
-        </ImageKitClientProvider>
+        <NotFoundView homeHref="/" lang="en" />
         <ConsentAnalytics />
       </body>
     </html>

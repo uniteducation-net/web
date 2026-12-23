@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ConsentAnalytics } from "@/components/consent-analytics";
 import { fontVariables } from "@/lib/fonts";
+import { shareImage } from "@/lib/media";
 import { siteName, siteUrl } from "@/lib/site";
 import "../../globals.css";
 
@@ -16,7 +17,11 @@ export const metadata: Metadata = {
   },
   description:
     "Explore the UnitEd open teaching-resources collection as an interactive graph.",
-  openGraph: { siteName, type: "website" },
+  openGraph: {
+    siteName,
+    type: "website",
+    images: [shareImage("resources")],
+  },
   twitter: { card: "summary_large_image" },
 };
 

@@ -1,19 +1,11 @@
-// The Resources middle layer: a small index of the curated markdown resources
-// in the public Resources repo (title + one-line summary per file), built
-// live from the tree and each file's first ~40 lines, capped at ~25 entries
-// and cached for 5 min. `[]` means the repo is genuinely empty (it starts
-// that way); `null` means unreachable or rate-limited. Callers must treat
-// null as "proceed without resources", never as an error.
-// Plan: docs/plans/icm-workspace-plan/00-overview.md (final adjustments, step 2)
+// The usable resources of the library, as the AI gets them: title and one-line
+// summary per file, from the stored snapshot (resources-graph.ts), capped.
+// `[]` means the library is empty; `null` means it can't be read right now —
+// callers then go on without resources, it is never an error.
 
 // Server-only module — never import from client components.
 
-import {
-  getPublicFile,
-  getPublicRepoState,
-  getPublicTree,
-  resourcesRepoCoords,
-} from "./public-github";
+import { getResourceFile, getResourcesSnapshot } from "./resources-graph";
 
 export interface ResourceSummary {
   path: string;
@@ -30,11 +22,6 @@ export interface ResourceSummary {
 
 const MAX_RESOURCES = 25;
 const HEAD_LINES = 40;
-const POSITIVE_TTL_MS = 5 * 60_000;
-const NEGATIVE_TTL_MS = 60_000;
-
-let indexCache: { expiresAt: number; value: ResourceSummary[] | null } | null =
-  null;
 
 /** Repo docs that describe the bundle itself, not a usable resource. */
 const EXCLUDED_BASENAMES = new Set(["context.md", "readme.md", "claude.md"]);
@@ -106,56 +93,30 @@ function summarizeResource(path: string, head: string): ResourceSummary {
   };
 }
 
-/**
- * The index of usable resources, or null when the repo can't be read.
- * Never throws for expected unavailability — an empty or unreachable
- * Resources repo is a first-class state, not an exception.
- */
+/** The index of usable resources, or null when the library can't be read. */
 export async function getResourcesIndex(): Promise<ResourceSummary[] | null> {
-  if (indexCache && indexCache.expiresAt > Date.now()) return indexCache.value;
+  const snapshot = await getResourcesSnapshot();
+  if (snapshot.status === "unavailable") return null;
+  if (snapshot.status === "empty") return [];
 
-  const { owner, repo } = resourcesRepoCoords();
-  const tree = await getPublicTree(owner, repo);
+  const paths = snapshot.data.docs
+    .map((doc) => doc.path)
+    .filter((path) => {
+      const lower = path.toLowerCase();
+      return (
+        RESOURCE_PREFIXES.some((prefix) => lower.startsWith(prefix)) &&
+        !EXCLUDED_BASENAMES.has(lower.split("/").pop() ?? lower)
+      );
+    })
+    .slice(0, MAX_RESOURCES);
 
-  let index: ResourceSummary[] | null;
-  if (tree === null) {
-    // A null tree is ambiguous (empty repo 409s the same endpoint a rate
-    // limit 403s) — probe the repo metadata once to tell them apart.
-    const state = await getPublicRepoState(owner, repo);
-    index = state === "empty" ? [] : null;
-  } else {
-    const paths = tree
-      .map((entry) => entry.path)
-      .filter((path) => {
-        const lower = path.toLowerCase();
-        const base = lower.split("/").pop() ?? lower;
-        return (
-          RESOURCE_PREFIXES.some((prefix) => lower.startsWith(prefix)) &&
-          lower.endsWith(".md") &&
-          !EXCLUDED_BASENAMES.has(base)
-        );
-      })
-      .slice(0, MAX_RESOURCES);
-
-    const summaries = await Promise.all(
-      paths.map(async (path) => {
-        const content = await getPublicFile(owner, repo, path);
-        if (content === null) return null;
-        return summarizeResource(
-          path,
-          content.split("\n").slice(0, HEAD_LINES).join("\n"),
-        );
-      }),
-    );
-    index = summaries.filter(
-      (summary): summary is ResourceSummary => summary !== null,
+  const index: ResourceSummary[] = [];
+  for (const path of paths) {
+    const content = await getResourceFile(path);
+    if (content === null) continue;
+    index.push(
+      summarizeResource(path, content.split("\n").slice(0, HEAD_LINES).join("\n")),
     );
   }
-
-  indexCache = {
-    expiresAt:
-      Date.now() + (index === null ? NEGATIVE_TTL_MS : POSITIVE_TTL_MS),
-    value: index,
-  };
   return index;
 }

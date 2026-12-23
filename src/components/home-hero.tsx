@@ -3,6 +3,7 @@ import { Play } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { MediaImage } from "@/components/media-image";
 import { AspectRatio } from "@/components/ui/aspect-ratio";
 import { Button } from "@/components/ui/button";
 import type { Locale } from "@/i18n-config";
@@ -74,12 +75,11 @@ const HomeHero = ({ className, dict, lang }: HomeHeroProps) => {
                 className="overflow-hidden rounded-t-sm"
               >
                 <div className="relative size-full">
-                  {/* Deliberate exception to the external-content gate (see
-                      src/lib/consent.ts): the cover loads from Google without
-                      consent so the hero never shows an empty placeholder.
-                      Pressing play is the consent signal — it persists the
-                      external category via acceptExternal, then the
-                      youtube-nocookie iframe mounts. */}
+                  {/* The cover is our own file, so nothing reaches Google
+                      before the visitor presses play. That click is the
+                      consent signal: it stores the external category via
+                      acceptExternal, then the youtube-nocookie iframe
+                      mounts. */}
                   {isPlaying ? (
                     <iframe
                       src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0`}
@@ -92,12 +92,11 @@ const HomeHero = ({ className, dict, lang }: HomeHeroProps) => {
                   ) : (
                     <>
                       {/* Facade: only the cover shows until the user clicks play */}
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={`https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`}
+                      <MediaImage
+                        src="/video/cover.jpg"
                         alt=""
-                        loading="lazy"
-                        className="size-full rounded-t-sm object-cover object-center"
+                        sizes="(min-width: 1152px) 1128px, 100vw"
+                        className="rounded-t-sm object-cover object-center"
                       />
                       <Button
                         type="button"

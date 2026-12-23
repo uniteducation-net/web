@@ -1,4 +1,3 @@
-import { Image } from "@imagekit/next";
 import { UserPlus } from "lucide-react";
 import Link from "next/link";
 
@@ -9,6 +8,7 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from "@/components/ui/carousel";
+import { MediaImage } from "@/components/media-image";
 import { Button } from "@/components/ui/button";
 import type { Locale } from "@/i18n-config";
 import type { ContentEntry, TeamFrontmatter } from "@/lib/content";
@@ -43,7 +43,7 @@ const ActiveMembers = ({
   // The join-CTA card takes one random slot among the members (server-side,
   // once per render — no client JS needed for the shuffle).
   const items: (ContentEntry<TeamFrontmatter> | "cta")[] = [...members];
-  // eslint-disable-next-line react-hooks/purity -- server component prerendered once per build; the random CTA slot is intentional and cannot cause hydration mismatch.
+  // eslint-disable-next-line react-hooks/purity -- server component; the random CTA slot is intentional and cannot cause hydration mismatch.
   items.splice(Math.floor(Math.random() * (items.length + 1)), 0, "cta");
 
   return (
@@ -121,10 +121,9 @@ const MemberCard = ({
         className="group relative block aspect-square bg-muted"
       >
         {frontmatter.image && (
-          <Image
+          <MediaImage
             src={frontmatter.image}
             alt={frontmatter.name}
-            fill
             sizes={IMAGE_SIZES}
             className={cn(
               "object-cover object-top transition-opacity duration-300",
@@ -133,10 +132,9 @@ const MemberCard = ({
           />
         )}
         {frontmatter.hoverImage && (
-          <Image
+          <MediaImage
             src={frontmatter.hoverImage}
             alt=""
-            fill
             sizes={IMAGE_SIZES}
             className="object-cover object-top opacity-0 transition-opacity duration-300 group-hover:opacity-100"
           />

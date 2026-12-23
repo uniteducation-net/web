@@ -1,26 +1,15 @@
-// The resources-graph snapshot: the public Resources repo as a graph of
-// markdown docs (`[[wikilink]]` edges parsed per the repo's CONTEXT.md
-// contract — targets are the target file's `# Title` heading, not its
-// filename). Built from ONE git-trees call (getPublicTree, already cached)
-// plus ONE codeload tarball (fetchMarkdownBundle, quota-free), gated by a
-// sha signature so the tarball is re-downloaded only when the repo actually
-// changes. Both /resources/all routes render from this single snapshot —
-// the reader never pays a per-file API call.
+// The resources library as the site sees it: every markdown file of the
+// public Resources repo plus the graph between them (`[[wikilink]]` targets
+// are a file's `# Title`, per that repo's CONTEXT.md).
 //
-// Same conventions as public-github.ts: module-level cache (5 min positive,
-// 60 s negative), never throws for expected unavailability — "empty" (repo
-// being seeded) and "unavailable" (rate limit / outage) are first-class
-// states the UI renders in-band.
+// Nothing here talks to GitHub. A cron job (src/worker/refresh-resources.ts)
+// builds one finished snapshot and stores it in R2; pages, sitemap, llms
+// files and the AI only ever read that. While no snapshot exists yet, or R2
+// can't be reached, the state is "unavailable" and the UI says so in-band.
 
 // Server-only module — never import from client components.
 
-import { createHash } from "node:crypto";
-import {
-  getPublicRepoState,
-  getPublicTree,
-  resourcesRepoCoords,
-} from "./public-github";
-import { fetchMarkdownBundle } from "./tarball";
+import { env } from "cloudflare:workers";
 
 export interface ResourceDocMeta {
   /** Repo path, e.g. "biology/cells.md" — graph node id and tree key. */
@@ -60,6 +49,22 @@ export interface ResourcesGraphData {
   unresolvedLinks: number;
 }
 
+/** The method files the workspace agent follows, at a pinned commit. */
+export interface IcmReference {
+  commit: string;
+  skill: string;
+  core: string;
+  forms: string;
+}
+
+/** What the cron job stores: one JSON object, replaced as a whole. */
+export interface StoredSnapshot {
+  data: ResourcesGraphData;
+  /** Raw file bodies by path. */
+  contents: Record<string, string>;
+  icm: IcmReference | null;
+}
+
 export type ResourcesSnapshotState =
   | { status: "ready"; data: ResourcesGraphData }
   | { status: "empty" }
@@ -70,23 +75,19 @@ export type ResourceDocumentResult =
   | { status: "missing" }
   | { status: "unavailable" };
 
-const POSITIVE_TTL_MS = 5 * 60_000;
-const NEGATIVE_TTL_MS = 60_000;
+/** Bump the number when StoredSnapshot changes shape. */
+export const SNAPSHOT_KEY = "resources/snapshot-v1.json";
 
-interface Snapshot {
-  signature: string;
-  state: ResourcesSnapshotState & { status: "ready" };
-  /** Raw file bodies by path — never leaves this module. */
-  contents: Map<string, string>;
+/** How long one Worker instance trusts its copy before asking R2 again. */
+const RECHECK_MS = 60_000;
+
+interface Snapshot extends StoredSnapshot {
   /** Normalized `# Title` / basename → path, for wikilink resolution. */
   titleIndex: Map<string, string>;
 }
 
-let snapshotCache: { expiresAt: number; snapshot: Snapshot } | null = null;
-let negativeCache: {
-  expiresAt: number;
-  state: { status: "empty" } | { status: "unavailable" };
-} | null = null;
+let cache: { etag: string; checkedAt: number; snapshot: Snapshot } | null =
+  null;
 
 // ─── Parsing ─────────────────────────────────────────────────────────────
 
@@ -164,38 +165,31 @@ function parseDoc(path: string, raw: string): ResourceDocMeta {
 
 // ─── Snapshot build ──────────────────────────────────────────────────────
 
-function buildSnapshot(
-  signature: string,
-  mdPaths: string[],
-  bundle: Map<string, string>,
-): Snapshot {
-  const contents = new Map<string, string>();
-  const docs: ResourceDocMeta[] = [];
-  for (const path of mdPaths) {
-    const raw = bundle.get(path);
-    if (raw === undefined) continue; // tree/archive skew — skip, don't fail
-    contents.set(path, raw);
-    docs.push(parseDoc(path, raw));
-  }
-
-  // Title index first (the contract's canonical form), basename as fallback —
-  // both slug-normalized so "Lesson Plan Template" and "lesson-plan-template"
-  // hit the same entry. Sorted insertion keeps collisions deterministic.
-  const titleIndex = new Map<string, string>();
+// Title first (the contract's canonical form), basename as fallback — both
+// slug-normalized so "Lesson Plan Template" and "lesson-plan-template" hit
+// the same entry. The docs are sorted, so collisions resolve the same way.
+function buildTitleIndex(docs: ResourceDocMeta[]): Map<string, string> {
+  const index = new Map<string, string>();
   for (const doc of docs) {
-    if (!titleIndex.has(normalizeKey(doc.title)))
-      titleIndex.set(normalizeKey(doc.title), doc.path);
-    if (!titleIndex.has(normalizeKey(doc.name)))
-      titleIndex.set(normalizeKey(doc.name), doc.path);
+    for (const key of [normalizeKey(doc.title), normalizeKey(doc.name)]) {
+      if (!index.has(key)) index.set(key, doc.path);
+    }
   }
+  return index;
+}
+
+/** Turns the repo's markdown files into the graph the explorer draws. */
+export function buildGraph(files: Map<string, string>): ResourcesGraphData {
+  const paths = [...files.keys()].sort((a, b) => a.localeCompare(b));
+  const docs = paths.map((path) => parseDoc(path, files.get(path) ?? ""));
+  const titleIndex = buildTitleIndex(docs);
 
   const links: ResourceLink[] = [];
   const seen = new Set<string>();
   let unresolvedLinks = 0;
   for (const doc of docs) {
-    const raw = contents.get(doc.path) ?? "";
-    for (const match of raw.matchAll(WIKILINK_RE)) {
-      const target = resolveWikilink(match[1], mdPaths, titleIndex);
+    for (const match of (files.get(doc.path) ?? "").matchAll(WIKILINK_RE)) {
+      const target = resolveWikilink(match[1], paths, titleIndex);
       if (target === null) {
         unresolvedLinks++;
         continue;
@@ -207,20 +201,11 @@ function buildSnapshot(
       links.push({ source: doc.path, target });
     }
   }
-
   return {
-    signature,
-    state: {
-      status: "ready",
-      data: {
-        generatedAt: new Date().toISOString(),
-        docs,
-        links,
-        unresolvedLinks,
-      },
-    },
-    contents,
-    titleIndex,
+    generatedAt: new Date().toISOString(),
+    docs,
+    links,
+    unresolvedLinks,
   };
 }
 
@@ -252,101 +237,57 @@ function resolveWikilink(
 
 // ─── Public API ──────────────────────────────────────────────────────────
 
-/** sha1 of every md `path:sha` pair — changes exactly when content changes. */
-function contentSignature(entries: { path: string; sha: string }[]): string {
-  return createHash("sha1")
-    .update(entries.map((e) => `${e.path}:${e.sha}`).join("\n"))
-    .digest("hex");
-}
-
-function setNegative(state: { status: "empty" } | { status: "unavailable" }) {
-  negativeCache = { expiresAt: Date.now() + NEGATIVE_TTL_MS, state };
-  return state;
-}
-
-async function ensureSnapshot(): Promise<
-  | { status: "ready"; snapshot: Snapshot }
-  | { status: "empty" }
-  | { status: "unavailable" }
-> {
-  if (snapshotCache && snapshotCache.expiresAt > Date.now()) {
-    return { status: "ready", snapshot: snapshotCache.snapshot };
-  }
-  if (negativeCache && negativeCache.expiresAt > Date.now()) {
-    return negativeCache.state;
-  }
-
-  const { owner, repo } = resourcesRepoCoords();
-  const tree = await getPublicTree(owner, repo);
-  if (tree === null) {
-    // Null tree is ambiguous (empty repo 409s the same endpoint a rate
-    // limit 403s) — probe once to tell them apart.
-    const repoState = await getPublicRepoState(owner, repo);
-    return setNegative(
-      repoState === "empty" ? { status: "empty" } : { status: "unavailable" },
+/** The stored snapshot, or null when there is none (yet) or R2 fails. */
+async function loadSnapshot(): Promise<Snapshot | null> {
+  if (cache && Date.now() - cache.checkedAt < RECHECK_MS) return cache.snapshot;
+  try {
+    const object = await env.RESOURCES.get(
+      SNAPSHOT_KEY,
+      cache ? { onlyIf: { etagDoesNotMatch: cache.etag } } : undefined,
     );
+    if (object && "body" in object) {
+      const stored = await object.json<StoredSnapshot>();
+      cache = {
+        etag: object.etag,
+        checkedAt: Date.now(),
+        snapshot: { ...stored, titleIndex: buildTitleIndex(stored.data.docs) },
+      };
+    } else if (cache) {
+      cache.checkedAt = Date.now(); // unchanged, or gone: keep the last one
+    }
+  } catch (err) {
+    console.error("[resources] snapshot could not be read", err);
   }
-
-  const mdEntries = tree.filter((e) => e.path.toLowerCase().endsWith(".md"));
-  if (mdEntries.length === 0) return setNegative({ status: "empty" });
-
-  // The sha signature is the change check: an unchanged repo reuses the
-  // cached snapshot and skips the tarball download entirely.
-  const signature = contentSignature(mdEntries);
-  if (snapshotCache && snapshotCache.snapshot.signature === signature) {
-    snapshotCache.expiresAt = Date.now() + POSITIVE_TTL_MS;
-    return { status: "ready", snapshot: snapshotCache.snapshot };
-  }
-
-  const bundle = await fetchMarkdownBundle(owner, repo);
-  if (bundle === null) return setNegative({ status: "unavailable" });
-
-  const snapshot = buildSnapshot(
-    signature,
-    mdEntries.map((e) => e.path),
-    bundle,
-  );
-  snapshotCache = { expiresAt: Date.now() + POSITIVE_TTL_MS, snapshot };
-  console.info(
-    `[resources-graph] snapshot rebuilt: ${snapshot.state.data.docs.length} docs, ` +
-      `${snapshot.state.data.links.length} links, ` +
-      `${snapshot.state.data.unresolvedLinks} unresolved`,
-  );
-  return { status: "ready", snapshot };
+  return cache?.snapshot ?? null;
 }
 
 /**
  * The explorer payload for /resources/all. "empty" = repo is being seeded;
- * "unavailable" = GitHub unreachable/rate-limited — render both in-band.
+ * "unavailable" = no snapshot to read — render both in-band.
  */
 export async function getResourcesSnapshot(): Promise<ResourcesSnapshotState> {
-  const result = await ensureSnapshot();
-  return result.status === "ready"
-    ? { status: "ready", data: result.snapshot.state.data }
-    : result;
+  const snapshot = await loadSnapshot();
+  if (!snapshot) return { status: "unavailable" };
+  return snapshot.data.docs.length === 0
+    ? { status: "empty" }
+    : { status: "ready", data: snapshot.data };
 }
 
 /**
  * One document for the /resources/all/[...path] reader, from the shared
  * snapshot. "missing" (→ 404) is distinguished from "unavailable" (→ notice)
- * so a GitHub hiccup never becomes a cached 404.
+ * so a storage hiccup never becomes a cached 404.
  */
 export async function getResourceDocument(
   path: string,
 ): Promise<ResourceDocumentResult> {
-  const result = await ensureSnapshot();
-  if (result.status !== "ready") {
-    return result.status === "empty"
-      ? { status: "missing" }
-      : { status: "unavailable" };
-  }
-  const content = result.snapshot.contents.get(path);
-  if (content === undefined) return { status: "missing" };
-  const meta = result.snapshot.state.data.docs.find((d) => d.path === path);
+  const snapshot = await loadSnapshot();
+  if (!snapshot) return { status: "unavailable" };
+  const meta = snapshot.data.docs.find((d) => d.path === path);
   if (!meta) return { status: "missing" };
   // Reader-oriented body: frontmatter is metadata, and the leading `# Title`
   // already renders as the page's styled h1 (meta.title) — strip both.
-  const body = content
+  const body = snapshot.contents[path]
     .replace(FRONTMATTER_RE, "")
     .replace(/^(\s*)# [^\n]*(\n|$)/, "$1");
   return { status: "ready", meta, content: body };
@@ -359,13 +300,39 @@ export async function getResourceDocument(
  * unchanged when the snapshot is unavailable.
  */
 export async function linkifyResourceWikilinks(content: string): Promise<string> {
-  const result = await ensureSnapshot();
-  if (result.status !== "ready") return content;
-  const { titleIndex } = result.snapshot;
-  const mdPaths = result.snapshot.state.data.docs.map((d) => d.path);
+  const snapshot = await loadSnapshot();
+  if (!snapshot) return content;
+  const { titleIndex } = snapshot;
+  const mdPaths = snapshot.data.docs.map((d) => d.path);
   return content.replace(WIKILINK_RE, (_m, target: string, alias?: string) => {
     const path = resolveWikilink(target, mdPaths, titleIndex);
     const label = (alias ?? target).trim();
     return path === null ? label : `[${label}](${readerHref(path)})`;
   });
+}
+
+/** One raw file of the library (with frontmatter), or null. */
+export async function getResourceFile(path: string): Promise<string | null> {
+  const snapshot = await loadSnapshot();
+  return snapshot && Object.hasOwn(snapshot.contents, path)
+    ? snapshot.contents[path]
+    : null;
+}
+
+/** The method reference the workspace agent follows, or null. */
+export async function getIcmReference(): Promise<IcmReference | null> {
+  return (await loadSnapshot())?.icm ?? null;
+}
+
+/**
+ * Whether a file belongs in search engines and the llms files. The explorer
+ * shows the whole repo, but routing files, templates, the inbox and the
+ * matching rules are the library's own notes, not something to read.
+ */
+export function isPublishedResource(doc: ResourceDocMeta): boolean {
+  return (
+    !doc.routing &&
+    doc.topFolder !== "00-inbox" &&
+    !doc.path.startsWith("10-logics/30_matching/")
+  );
 }
