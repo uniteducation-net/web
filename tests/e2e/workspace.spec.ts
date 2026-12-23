@@ -42,6 +42,24 @@ test("interview, sign-in in the small window, workspace", async ({
   await expect(page.getByText("A short text about it.")).toBeVisible();
 });
 
+test("an answer without text says so, and hides the model's thoughts", async ({
+  page,
+}) => {
+  await page.goto("/workspace/start");
+  await interactive(page);
+  const answer = page.waitForResponse("**/api/chat");
+  const input = page.getByPlaceholder("Type your answer…");
+  await input.fill("say nothing");
+  await input.press("Enter");
+  await expect(
+    page.getByText("The assistant stopped before it answered"),
+  ).toBeVisible();
+  expect(await (await answer).text()).not.toContain("Secret thoughts");
+  await input.fill("hello");
+  await input.press("Enter");
+  await expect(page.getByText("You said: hello")).toBeVisible();
+});
+
 test("the assistant reads and writes files, and counts what it uses", async ({
   page,
 }) => {

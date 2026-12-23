@@ -34,6 +34,7 @@ import {
 import type { AgentUIMessage } from "@/components/workspace/agent-chat";
 import { readJson } from "@/lib/read-json";
 import { guardRequest } from "@/lib/request-guard";
+import { reportEmptyAnswer } from "@/lib/empty-answer";
 import { sanitizeUIMessages } from "@/lib/ui-message-guard";
 import { allowanceForLogin } from "@/lib/usage";
 
@@ -186,8 +187,12 @@ export async function POST(req: Request) {
         toUIMessageStream({
           stream: result.stream,
           tools,
+          sendReasoning: !free,
           onError,
-        }) as ReadableStream<InferUIMessageChunk<AgentUIMessage>>,
+        }).pipeThrough(
+          // The allowance note below is an answer too.
+          reportEmptyAnswer(() => Boolean(meter?.exhausted)),
+        ) as ReadableStream<InferUIMessageChunk<AgentUIMessage>>,
       );
       if (!meter) return;
       const reason = await result.finishReason.then(

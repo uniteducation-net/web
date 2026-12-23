@@ -103,3 +103,41 @@ export async function refreshResources(bucket: R2Bucket): Promise<void> {
     unresolvedLinks: data.unresolvedLinks,
   });
 }
+
+const LOCK_KEY = "resources/first-fill.lock";
+const LOCK_MS = 2 * 60 * 1000;
+
+/**
+ * Fills an empty bucket without waiting for the schedule, so a new deployment
+ * shows the library at once. The lock keeps it to one try every two minutes,
+ * whatever the number of visitors. Never throws.
+ */
+export function createFirstFill(refresh = refreshResources) {
+  let filled = false;
+  let running: Promise<void> | null = null;
+
+  async function fill(bucket: R2Bucket): Promise<void> {
+    try {
+      if (await bucket.head(SNAPSHOT_KEY)) {
+        filled = true;
+        return;
+      }
+      const lock = await bucket.head(LOCK_KEY);
+      if (lock && Date.now() - lock.uploaded.getTime() < LOCK_MS) return;
+      const mine = await bucket.put(LOCK_KEY, "", {
+        onlyIf: lock ? { etagMatches: lock.etag } : { etagDoesNotMatch: "*" },
+      });
+      if (mine) await refresh(bucket);
+    } catch (err) {
+      logError("[resources] first fill failed", err);
+    }
+  }
+
+  return (bucket: R2Bucket): Promise<void> => {
+    if (filled) return Promise.resolve();
+    running ??= fill(bucket).finally(() => {
+      running = null;
+    });
+    return running;
+  };
+}

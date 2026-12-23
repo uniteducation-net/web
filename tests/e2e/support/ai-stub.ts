@@ -5,6 +5,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 
 interface ChatInput {
   messages: { role: string; content: unknown }[];
+  chat_template_kwargs?: { enable_thinking?: boolean };
 }
 
 const textOf = (content: unknown): string =>
@@ -24,7 +25,9 @@ const PROFILE = {
 };
 
 /** The delta of the answer. "call <tool> <json>" in the chat runs a tool. */
-function answer({ messages }: ChatInput): object {
+function answer({ messages, chat_template_kwargs }: ChatInput): object {
+  if (chat_template_kwargs?.enable_thinking !== false)
+    return { content: "The model was asked to think." };
   const last = messages[messages.length - 1];
   if (last.role === "tool")
     return { content: `Tool said: ${textOf(last.content)}` };
@@ -42,6 +45,8 @@ function answer({ messages }: ChatInput): object {
       ],
     };
   }
+  // What a thinking model does when its thoughts use up the output limit.
+  if (said === "say nothing") return { reasoning_content: "Secret thoughts" };
   if (said === "that is all") {
     return {
       content: `Thank you!\n\`\`\`profile\n${JSON.stringify(PROFILE)}\n\`\`\``,

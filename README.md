@@ -28,7 +28,7 @@ Playwright · pnpm
 | Cloudflare product | Used for |
 | --- | --- |
 | Workers | The whole site: pages, API, static files (`src/worker/index.ts`) |
-| Cron Trigger and R2 | Every 10 minutes, a snapshot of the Resources repo (`src/worker/refresh-resources.ts`) |
+| Cron Trigger and R2 | Every 10 minutes (and on the first visit), a snapshot of the Resources repo (`src/worker/refresh-resources.ts`) |
 | Durable Objects | Live sessions (`SessionRegistry`) and the daily AI allowance (`UsageCounter`) |
 | Workers AI through AI Gateway | The free assistant; the models are named in `cloudflare.config.ts` |
 | Rate limiting and Turnstile | Protection of the writing routes (`src/lib/request-guard.ts`) |
@@ -46,8 +46,8 @@ pnpm dev                     # http://localhost:3000
 ```
 
 `.env.example` explains every value. The public pages need none of them. The
-resources library is empty until the cron job has run once; start it by hand
-while `pnpm dev` is running:
+resources library fills itself on the first visit. To fetch its latest state,
+start the cron job by hand while `pnpm dev` is running:
 
 ```sh
 curl "http://localhost:3000/cdn-cgi/local/scheduled?cron=*/10+*+*+*+*"

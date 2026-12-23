@@ -17,6 +17,7 @@ import type { OnboardingUIMessage } from "@/app/(app)/workspace/start/_lib/onboa
 import { freeModel, ANSWER_TIMEOUT_MS, friendlyProviderError, isFreeAIAvailable } from "@/lib/llm";
 import { readJson } from "@/lib/read-json";
 import { guardRequest } from "@/lib/request-guard";
+import { reportEmptyAnswer } from "@/lib/empty-answer";
 import { sanitizeUIMessages } from "@/lib/ui-message-guard";
 import { allowanceForVisitor } from "@/lib/usage";
 
@@ -104,10 +105,12 @@ export async function POST(req: Request) {
 
   const stream = createUIMessageStream<OnboardingUIMessage>({
     execute({ writer }) {
+      let profileSent = false;
       // Strip the ```profile block from the visible text and re-emit it as a
       // persistent `data-profile` part (id => reconciled into message.parts),
       // which is what lights up the save button on the client (05 step 5).
       const filter = createProfileStreamFilter((profile) => {
+        profileSent = true;
         writer.write({
           type: "data-profile",
           id: "profile",
@@ -117,10 +120,11 @@ export async function POST(req: Request) {
       writer.merge(
         toUIMessageStream({
           stream: result.stream,
+          sendReasoning: false,
           onError: (error) => friendlyProviderError(error, "gateway"),
-        }).pipeThrough(
-          filter,
-        ) as ReadableStream<InferUIMessageChunk<OnboardingUIMessage>>,
+        })
+          .pipeThrough(filter)
+          .pipeThrough(reportEmptyAnswer(() => profileSent)) as ReadableStream<InferUIMessageChunk<OnboardingUIMessage>>,
       );
     },
     onError: (error) => friendlyProviderError(error, "gateway"),

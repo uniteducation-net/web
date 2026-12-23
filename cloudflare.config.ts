@@ -35,7 +35,7 @@ export default defineConfig({
       // "@cf/…" runs on Workers AI, "author/model" comes from the catalog.
       AI: bindings.ai(),
       AI_GATEWAY_ID: bindings.text("united-web-beta"),
-      AI_MODEL: bindings.text("@cf/zai-org/glm-4.7-flash"),
+      AI_MODEL: bindings.text("@cf/google/gemma-4-26b-a4b-it"),
       AI_DECISION_MODEL: bindings.text("@cf/cloudflare/clef-flash"),
 
       // Requests a minute per person and route (src/lib/request-guard.ts).

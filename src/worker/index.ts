@@ -6,12 +6,17 @@ import {
   applySecurityHeaders,
   contentSecurityPolicy,
 } from "../lib/security-headers";
-import { refreshResources } from "./refresh-resources";
+import { createFirstFill, refreshResources } from "./refresh-resources";
 
 export { SessionRegistry } from "./session-registry";
 export { UsageCounter } from "./usage-counter";
 
 const MEDIA_CACHE = "public, max-age=86400, stale-while-revalidate=604800";
+
+// Pages that show the library, and how long they wait for its very first fill.
+const LIBRARY_PAGES = /^\/(resources|sitemap\.xml|llms(-full)?\.txt)(\/|$)/;
+const FIRST_FILL_WAIT_MS = 8_000;
+const firstFill = createFirstFill();
 
 export default {
   async fetch(request, env, ctx) {
@@ -23,6 +28,12 @@ export default {
       response = new Response(response.body, response);
       if (response.ok) response.headers.set("Cache-Control", MEDIA_CACHE);
     } else {
+      if (LIBRARY_PAGES.test(url.pathname)) {
+        const fill = firstFill(env.RESOURCES);
+        ctx.waitUntil(fill);
+        await Promise.race([fill, scheduler.wait(FIRST_FILL_WAIT_MS)]);
+      }
+
       // The renderer reads the nonce from the request's own policy header.
       const nonce = btoa(
         String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))),
