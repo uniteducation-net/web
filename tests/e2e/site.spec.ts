@@ -186,11 +186,23 @@ test("only the canonical address may be indexed", async ({ request }) => {
   );
 });
 
-test("browsers keep the hashed build files", async ({ request }) => {
+test("browsers keep the hashed build files, but not a missing one", async ({ request }) => {
   const page = await (await request.get("/en")).text();
   const file = /\/_next\/static\/[^"]+\.js/.exec(page)?.[0];
   const response = await request.get(file!);
   expect(response.headers()["cache-control"]).toBe(
     "public, max-age=31536000, immutable",
   );
+
+  for (const path of [
+    "/_next/static/chunks/missing.js",
+    "/media/missing.webp",
+    "/vinext-client-entry-manifest.json",
+  ]) {
+    const missing = await request.get(path);
+    expect(missing.status(), path).toBe(404);
+    const headers = missing.headers();
+    expect(headers["cache-control"] ?? "", path).not.toMatch(/max-age=[1-9]/);
+    expect(headers["x-content-type-options"], path).toBe("nosniff");
+  }
 });

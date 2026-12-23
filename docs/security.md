@@ -6,7 +6,7 @@ This repository is public. The reporting policy for outside researchers is [`SEC
 
 ## How the app is protected
 
-The site is one Cloudflare Worker. Every request passes `src/worker/index.ts`, which adds the CSP with a fresh nonce and the other security headers. There are four trust boundaries.
+The site is one Cloudflare Worker. Every request except the hashed build files (`public/_headers`) passes `src/worker/index.ts`, which adds the CSP with a fresh nonce and the other security headers. There are four trust boundaries.
 
 1. **Anonymous site.** Public pages are rendered on the server from MDX and from a stored snapshot of the public Resources repo. The anonymous writing routes are the newsletter form (`/api/newsletter`), the onboarding chat (`/api/chat`), the template workspace step (`/api/workspace/template-step`) and logging out. The first three ask for the human check. The chat and the template step spend the project's AI allowance, so they are also counted per visitor and size-capped.
 2. **GitHub-authenticated workspace.** Sign-in goes through a GitHub App (OAuth with `state` and PKCE). The session is the encrypted `__Host-session` cookie (JWE, `dir` + `A256GCM`, keyed by `SESSION_SECRET`). It holds the GitHub user tokens, the installation id, the chosen repo and any own AI keys. A session ends 30 days after signing in at the latest. The server keeps the list of live session ids per login in a Durable Object (`SessionRegistry`), so a session that was ended is worthless wherever a copy of its cookie went. The teacher's GitHub repo is the data store.

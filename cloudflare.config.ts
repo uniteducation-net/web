@@ -14,7 +14,7 @@ const rateLimit = (namespace: string, limit: number) =>
 // itself (never here, this repo is public) are listed in .env.example.
 export default defineConfig({
   worker: defineWorker({
-    name: "united-web",
+    name: "united-web-beta",
     entrypoint,
     compatibilityDate: "2026-12-17",
     workersDev: true,
@@ -22,9 +22,10 @@ export default defineConfig({
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
-      // Everything passes the Worker first, so every answer gets its headers;
-      // only the hashed build files are served directly (public/_headers).
-      runWorkerFirst: ["/*", "!/_next/static/*"],
+      // The hashed build files are served directly (public/_headers), and a
+      // missing one reaches the Worker, so that its 404 isn't kept for a year.
+      // The other files get their headers from the Worker.
+      runWorkerFirst: ["/media/*", "/vinext-client-entry-manifest.json"],
     },
     env: {
       ASSETS: bindings.assets(),
