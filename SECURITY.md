@@ -68,8 +68,8 @@ We cannot offer a paid bug bounty, but we are happy to thank you publicly.
 
 **Out of scope**
 
-- Vulnerabilities in third-party services we use, such as GitHub, Vercel,
-  ImageKit, Tally or AI model providers. Please report those to the vendor.
+- Vulnerabilities in third-party services we use, such as GitHub, Cloudflare,
+  Tally or AI model providers. Please report those to the vendor.
 - The content of teachers' own workspace repositories.
 - Denial-of-service, load or volume testing, and spam through forms. A
   flaw that lets a single request get past the AI size or cost caps
@@ -102,7 +102,7 @@ for such research, including accidental slips made in good faith that you
 report promptly. We cannot bind public prosecutors or other parties, but if
 someone else takes action against you, we will confirm on request that you
 followed this policy. This policy cannot authorise testing of systems we do
-not run, such as GitHub, Vercel, ImageKit or AI providers; their own rules
+not run, such as GitHub, Cloudflare or AI providers; their own rules
 apply. To stay within it:
 
 - Only test with your own GitHub account and workspace, or with accounts

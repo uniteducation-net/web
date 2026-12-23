@@ -1,5 +1,10 @@
 # 14 — Deploy + cost safety
 
+> **Update (2026-12-23):** the site moved from Vercel to Cloudflare Workers.
+> Hosting, AI Gateway, bot check, usage limit and image notes below describe
+> the time before that. What applies today: `README.md` and
+> `docs/security.md`.
+
 Prerequisites: 01–13 all verified. Last file.
 
 ## Steps

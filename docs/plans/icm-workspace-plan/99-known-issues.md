@@ -1,5 +1,14 @@
 # Known Issues & Fixes — ICM Teacher Workspace Plan
 
+> **Update (2026-12-23):** the site moved from Vercel to Cloudflare Workers.
+> Hosting, AI Gateway, bot check, usage limit and image notes below describe
+> the time before that. What applies today: `README.md` and
+> `docs/security.md`.
+> Settled by the move: issue 3 (rate limits and Turnstile on every open
+> route), issue 10 (the library is a stored snapshot), and from issue 12 the
+> server-side usage limit, the end of every session after 30 days, the pinned
+> ICM reference and the KaTeX advisory.
+
 Companion to plans 00–14. Severity: 🔴 fix before building · 🟠 fix during build · 🟡 acceptable risk, mitigate cheaply.
 
 ---

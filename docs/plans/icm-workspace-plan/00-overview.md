@@ -1,5 +1,10 @@
 # 00 — Overview: ICM Teacher Workspace
 
+> **Update (2026-12-23):** the site moved from Vercel to Cloudflare Workers.
+> Hosting, AI Gateway, bot check, usage limit and image notes below describe
+> the time before that. What applies today: `README.md` and
+> `docs/security.md`.
+
 ## The final goal (read first, never lose sight of it)
 
 Emerging teachers land on a clean page, chat with an AI that asks a few profile

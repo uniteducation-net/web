@@ -1,7 +1,7 @@
 ---
 title: "Datenschutzerklärung"
 description: "Wie wir Ihre Daten erheben, verwenden und schützen."
-lastUpdated: "2026-09-27"
+lastUpdated: "2026-12-23"
 ---
 
 ## 1. Datenschutz auf einen Blick
@@ -54,34 +54,60 @@ jederzeit an uns wenden.
 
 ## 2. Hosting
 
-### Vercel
+### Cloudflare
 
-Wir hosten diese Website bei Vercel. Anbieter ist die Vercel Inc.,
-440 N Barranca Ave #4133, Covina, CA 91723, USA (nachfolgend „Vercel").
+Wir hosten diese Website bei Cloudflare. Anbieter ist die Cloudflare, Inc.,
+101 Townsend Street, San Francisco, CA 94107, USA (nachfolgend
+„Cloudflare").
 
 Wenn Sie unsere Website besuchen, werden Ihre personenbezogenen Daten auf
-den Servern von Vercel verarbeitet. Hierbei kann es sich insbesondere um
+den Servern von Cloudflare verarbeitet. Hierbei kann es sich insbesondere um
 Ihre IP-Adresse sowie technische Verbindungsdaten handeln, die Ihr Browser
 automatisch übermittelt (Browsertyp und -version, Betriebssystem,
 Referrer-URL, Hostname des zugreifenden Rechners, Uhrzeit der
 Serveranfrage). Dies ist erforderlich, um Ihnen die Website auszuliefern
-sowie Stabilität und Sicherheit des Betriebs zu gewährleisten.
+sowie Stabilität und Sicherheit des Betriebs zu gewährleisten. Protokolle unserer
+Anwendung (z. B. aufgerufene Adresse, Zeitpunkt und Fehlermeldungen) werden
+nach höchstens sieben Tagen gelöscht.
 
-Vercel betreibt ein weltweites Netzwerk (Content Delivery Network). Dabei
-kann eine Verarbeitung Ihrer Daten auch außerhalb der Europäischen Union,
-insbesondere in den USA, stattfinden. Wir haben mit Vercel einen Vertrag
-über Auftragsverarbeitung geschlossen (Data Processing Addendum), in dem
-sich Vercel verpflichtet, die Daten unserer Seitenbesucherinnen und
--besucher zu schützen und nur nach unseren Weisungen zu verarbeiten. Die
-Datenübertragung in Drittstaaten wird dabei auf die Standardvertragsklauseln
-der EU-Kommission gestützt.
+Cloudflare betreibt ein weltweites Netzwerk (Content Delivery Network).
+Dabei kann eine Verarbeitung Ihrer Daten auch außerhalb der Europäischen
+Union, insbesondere in den USA, stattfinden. Mit Cloudflare besteht ein
+Vertrag über Auftragsverarbeitung (Data Processing Addendum), in dem sich
+Cloudflare verpflichtet, die Daten unserer Seitenbesucherinnen und -besucher
+zu schützen und nur nach unseren Weisungen zu verarbeiten. Cloudflare ist
+nach dem „EU-US Data Privacy Framework" (DPF) zertifiziert; im Übrigen wird
+die Datenübertragung in Drittstaaten auf die Standardvertragsklauseln der
+EU-Kommission gestützt.
 
-Die Nutzung von Vercel erfolgt auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO.
-Wir haben ein berechtigtes Interesse an einer möglichst zuverlässigen,
+Die Nutzung von Cloudflare erfolgt auf Grundlage von Art. 6 Abs. 1 lit. f
+DSGVO. Wir haben ein berechtigtes Interesse an einer möglichst zuverlässigen,
 sicheren und schnellen Darstellung und Bereitstellung unserer Website.
 
-Weitere Informationen finden Sie in der Datenschutzerklärung von Vercel
-unter: [https://vercel.com/legal/privacy-policy](https://vercel.com/legal/privacy-policy).
+Weitere Informationen finden Sie in der Datenschutzerklärung von Cloudflare
+unter: [https://www.cloudflare.com/privacypolicy/](https://www.cloudflare.com/privacypolicy/).
+
+### Schutz vor Missbrauch (Cloudflare Turnstile)
+
+Damit unsere Formulare und KI-Funktionen nicht automatisiert missbraucht
+werden, begrenzen wir die Zahl der Anfragen pro Minute anhand Ihrer
+IP-Adresse oder, wenn Sie angemeldet sind, Ihres GitHub-Benutzernamens. Bei
+der Newsletter-Anmeldung, im Chat ohne Anmeldung, beim Erstellen eines
+Workspace und in der Workspace-Vorlage prüfen wir außerdem mit Cloudflare
+Turnstile, ob ein Mensch die Anfrage stellt. Turnstile wird erst geladen,
+wenn Sie eine dieser Funktionen nutzen, und verarbeitet dabei technische
+Merkmale wie Ihre IP-Adresse sowie Angaben zu Browser und Verbindung. Ist
+die Prüfung bestanden, merken wir uns das eine Stunde lang im Cookie
+**\_\_Host-human**.
+
+Die Verarbeitung erfolgt auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO; unser
+berechtigtes Interesse liegt im Schutz unserer Angebote vor automatisierten
+Zugriffen. Soweit dabei auf Informationen in Ihrem Endgerät zugegriffen
+wird, ist dies für die von Ihnen gewünschte Funktion unbedingt erforderlich
+(§ 25 Abs. 2 Nr. 2 TDDDG). Cloudflare nutzt die Merkmale nach eigener Angabe
+zudem in eigener Verantwortung, um die Erkennung automatisierter Zugriffe zu
+verbessern. Weitere Informationen:
+[https://www.cloudflare.com/turnstile-privacy-policy/](https://www.cloudflare.com/turnstile-privacy-policy/).
 
 ## 3. Allgemeine Hinweise und Pflichtinformationen
 
@@ -276,17 +302,26 @@ Unsere Website verwendet ausschließlich technisch notwendige Cookies. Diese
 sind erforderlich, um die grundlegenden Funktionen der Website und Ihres
 persönlichen Arbeitsbereichs (Workspace) bereitzustellen:
 
-- **session** – ein verschlüsseltes httpOnly-Cookie, das Ihre Sitzung und
-  Ihre Workspace-Einstellungen (z. B. das verbundene GitHub-Repository und
-  das gewählte KI-Modell) für bis zu 30 Tage speichert.
-- **oauth_state** – ein kurzlebiges Cookie, das den Anmeldevorgang über
-  GitHub vor Angriffen schützt und nach Abschluss der Anmeldung gelöscht
-  wird.
-- **fu** – ein signiertes httpOnly-Cookie, das die tägliche Nutzung unseres
-  kostenlosen KI-Kontingents zählt und täglich zurückgesetzt wird.
+- **\_\_Host-session** – ein verschlüsseltes httpOnly-Cookie, das Ihre
+  Sitzung und Ihre Workspace-Einstellungen (z. B. das verbundene
+  GitHub-Repository und das gewählte KI-Modell) speichert. Es endet
+  spätestens 30 Tage nach der Anmeldung oder wenn Sie sich abmelden.
+- **\_\_Host-oauth-state** – ein Cookie, das den Anmeldevorgang über GitHub
+  vor Angriffen schützt. Es wird nach Abschluss der Anmeldung gelöscht,
+  spätestens nach 30 Minuten.
+- **\_\_Host-auth-next** – ein Cookie, das sich für höchstens 10 Minuten
+  merkt, auf welche Seite Sie nach der Einrichtung unserer GitHub-App
+  zurückkehren.
+- **\_\_Host-human** – ein Cookie, das nach bestandener Prüfung eine Stunde
+  lang festhält, dass ein Mensch die Website nutzt (siehe Abschnitt 2).
 - **ue_consent** – ein Cookie, das Ihre Auswahl im Cookie-Banner (Analyse
   und externe Inhalte, ein- oder ausgeschaltet) für 6 Monate speichert,
   damit wir sie auf jeder Seite berücksichtigen können.
+
+Außerdem speichert Ihr Browser auf Ihrem Gerät (Local Storage) Entwürfe aus
+dem Chat und der Workspace-Vorlage sowie Ihre Ansichtseinstellungen, z. B.
+ob die Seitenleiste geöffnet ist. Der Browser überträgt diesen Speicher nicht
+von selbst an uns; Sie können ihn jederzeit in Ihrem Browser löschen.
 
 Diese Cookies sind für den Betrieb der Website und die Bereitstellung der
 von Ihnen angeforderten Funktionen erforderlich. Sie werden auf Grundlage
@@ -302,9 +337,9 @@ Einwilligung zu optionalen Kategorien. Ihre Auswahl wird im oben genannten
 Cookie **ue_consent** gespeichert; Sie können sie jederzeit über
 „Cookie-Einstellungen" im Fußbereich ändern oder widerrufen.
 
-Mit Ihrer Einwilligung nutzen wir Vercel Analytics, einen
-Nutzungsstatistik-Dienst der Vercel Inc., USA (siehe Abschnitt 2), um zu
-verstehen, wie unsere Website genutzt wird. Vercel Analytics arbeitet ohne
+Mit Ihrer Einwilligung nutzen wir Cloudflare Web Analytics, einen
+Nutzungsstatistik-Dienst der Cloudflare, Inc., USA (siehe Abschnitt 2), um zu
+verstehen, wie unsere Website genutzt wird. Cloudflare Web Analytics arbeitet ohne
 Cookies und verfolgt Sie nicht über Websites hinweg; verarbeitet werden
 insbesondere aufgerufene Seiten, die verweisende Seite, Geräte- und
 Browsertyp sowie Ihr ungefähres Land. Der Dienst wird erst nach Ihrer
@@ -382,6 +417,11 @@ erteilten Berechtigungen; Zugangstokens werden ausschließlich in Ihrem
 verschlüsselten Sitzungs-Cookie gespeichert. Wir betreiben keine eigene
 Datenbank mit Ihren Workspace-Inhalten.
 
+Damit eine Sitzung beim Abmelden wirklich endet, führen wir bei Cloudflare
+eine Liste der laufenden Sitzungen: eine zufällige Kennung und das
+Ablaufdatum, abgelegt unter einem Pseudonym Ihres GitHub-Benutzernamens. Die
+Einträge werden beim Abmelden, spätestens aber nach 30 Tagen gelöscht.
+
 Ihre Inhalte verbleiben damit in Ihrem GitHub-Konto und unter Ihrer
 Kontrolle: Sie können sie jederzeit einsehen, exportieren, mit anderen
 Werkzeugen weiterverwenden, teilen oder löschen und unsere App jederzeit in
@@ -403,26 +443,26 @@ Wir bieten KI-gestützte Funktionen an, insbesondere einen Chatbot
 (KI-Assistenten), der Lehrkräfte bei der Planung und Erstellung von
 Unterrichtsmaterialien unterstützt.
 
-### Technische Umsetzung über das Vercel AI Gateway
+### Technische Umsetzung über Cloudflare
 
-Ihre Anfragen an den KI-Assistenten werden über das Vercel AI Gateway
-(Anbieter: Vercel Inc., USA) an verschiedene KI-Modellanbieter weitergeleitet.
-Wir testen und wechseln die eingesetzten Modelle im Hintergrund, um
-bestmögliche Ergebnisse zu erzielen; welcher Anbieter bzw. welches Modell
-Ihre Anfrage beantwortet, kann daher variieren. Dabei werden die Inhalte
-Ihrer Eingaben sowie für die Antwort erforderliche Kontextdaten (z. B.
-Inhalte aus Ihrem Workspace) an das Gateway und den jeweiligen
-Modellanbieter übermittelt. Eine Verarbeitung in den USA und ggf. weiteren
-Drittländern kann nicht ausgeschlossen werden; sie wird – soweit verfügbar –
-auf Standardvertragsklauseln der EU-Kommission bzw. das EU-US Data Privacy
-Framework gestützt.
+Ohne eigenen API-Schlüssel beantwortet derzeit das Sprachmodell GLM-4.7-Flash
+des Anbieters Z.ai Ihre Anfragen. Es läuft auf den Servern von Cloudflare
+(Workers AI, siehe Abschnitt 2); an Z.ai selbst werden keine Daten
+übermittelt. Für die Auswahl passender Materialien nutzen wir zusätzlich ein
+Modell von Cloudflare, auch wenn Sie einen eigenen Schlüssel verwenden. Die Anfragen laufen über das Cloudflare AI Gateway;
+dessen Protokollierung haben wir abgeschaltet, sodass Ihre Unterhaltungen
+dort nicht gespeichert werden. Übermittelt werden die Inhalte Ihrer Eingaben
+sowie für die Antwort erforderliche Kontextdaten (z. B. Inhalte aus Ihrem
+Workspace). Eine Verarbeitung in den USA und ggf. weiteren Drittländern kann
+nicht ausgeschlossen werden; sie wird auf das EU-US Data Privacy Framework
+bzw. die Standardvertragsklauseln der EU-Kommission gestützt. Wechseln wir
+das Modell oder den Anbieter, passen wir diesen Abschnitt an.
 
-### Kein Training mit Ihren Daten – soweit möglich
+### Kein Training mit Ihren Daten
 
-Wir konfigurieren unsere Anfragen so, dass Ihre Daten nach Möglichkeit
-nicht für das Training von KI-Modellen verwendet werden („Opt-out").
-Einzelne Modellanbieter können diese Einstellung jedoch ignorieren; hierauf
-haben wir keinen Einfluss. **Geben Sie daher keine besonders vertraulichen
+Cloudflare verwendet die Inhalte Ihrer Anfragen nach eigener Angabe nicht
+zum Training von KI-Modellen und speichert sie nicht länger, als es für die
+Antwort nötig ist. **Geben Sie dennoch keine besonders vertraulichen
 personenbezogenen Daten in den Chatbot ein – insbesondere keine Daten von
 Schülerinnen und Schülern.**
 
@@ -437,9 +477,12 @@ jeweiligen Anbieters. Ihr Schlüssel wird ausschließlich in Ihrem
 verschlüsselten Sitzungs-Cookie gespeichert und nur für Ihre eigenen
 Anfragen verwendet.
 
-Ohne eigenen Schlüssel stellen wir ein kostenloses Kontingent über das
-Vercel AI Gateway bereit, das einer fairen, täglich begrenzten Nutzung
-unterliegt (siehe Abschnitt „Cookies").
+Ohne eigenen Schlüssel stellen wir ein kostenloses Kontingent bereit, das
+einer fairen, täglich begrenzten Nutzung unterliegt. Dafür zählen wir den
+Tagesverbrauch auf unserem Server bei Cloudflare, abgelegt unter einem
+Pseudonym Ihres GitHub-Benutzernamens oder, ohne Anmeldung, Ihrer
+IP-Adresse. Der Zähler wird spätestens zwei Tage nach der letzten Nutzung
+gelöscht.
 
 ### Rechtsgrundlagen und Hinweise
 
@@ -460,8 +503,8 @@ lediglich auf unsere Profile; es sind **keine Social-Media-Plugins**
 eingebunden. Beim Besuch unserer Website werden daher keine Daten an diese
 Plattformen übertragen – erst wenn Sie einem Link folgen, verlassen Sie
 unsere Website, und es gelten die Bedingungen der jeweiligen Plattform.
-Gleiches gilt für die „Teilen"-Links in unseren Artikeln (z. B. Facebook,
-X, LinkedIn, WhatsApp): Es handelt sich um reine Verknüpfungen, die erst
+Gleiches gilt für die „Teilen"-Links in unseren Artikeln (Facebook, X
+und LinkedIn): Es handelt sich um reine Verknüpfungen, die erst
 beim Anklicken eine Verbindung zur jeweiligen Plattform herstellen.
 
 ### Instagram

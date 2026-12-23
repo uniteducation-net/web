@@ -116,7 +116,7 @@ const HowItWorks = ({ className, dict }: HowItWorksProps) => {
                 <div className="flex w-full items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
                     <step.Icon className="h-auto w-5" />
-                    <span className="text-base font-semibold">
+                    <span className="text-left text-base font-semibold">
                       {step.title}
                     </span>
                   </div>

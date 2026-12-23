@@ -1,7 +1,7 @@
 ---
 title: "Privacy Policy"
 description: "How we collect, use, and protect your data."
-lastUpdated: "2026-09-27"
+lastUpdated: "2026-12-23"
 ---
 
 > **Note:** This English version is a translation provided for your
@@ -54,32 +54,56 @@ data protection.
 
 ## 2. Hosting
 
-### Vercel
+### Cloudflare
 
-We host this website with Vercel. The provider is Vercel Inc.,
-440 N Barranca Ave #4133, Covina, CA 91723, USA (hereinafter "Vercel").
+We host this website with Cloudflare. The provider is Cloudflare, Inc.,
+101 Townsend Street, San Francisco, CA 94107, USA (hereinafter
+"Cloudflare").
 
-When you visit our website, your personal data is processed on Vercel's
+When you visit our website, your personal data is processed on Cloudflare's
 servers. This may include, in particular, your IP address and technical
 connection data transmitted automatically by your browser (browser type and
 version, operating system, referrer URL, hostname of the accessing computer,
 time of the server request). This is necessary to deliver the website to you
-and to ensure the stability and security of its operation.
+and to ensure the stability and security of its operation. Logs of our application (e.g. the
+address requested, time, and error messages) are deleted after seven days at
+the latest.
 
-Vercel operates a global content delivery network (CDN). Your data may
+Cloudflare operates a global content delivery network (CDN). Your data may
 therefore also be processed outside the European Union, in particular in the
-USA. We have concluded a data processing agreement with Vercel (Data
-Processing Addendum) in which Vercel undertakes to protect our visitors'
-data and to process it only on our instructions. Any transfer of data to
+USA. A data processing agreement is in place with Cloudflare (Data
+Processing Addendum) in which Cloudflare undertakes to protect our visitors'
+data and to process it only on our instructions. Cloudflare is certified
+under the EU-US Data Privacy Framework (DPF); any other transfer of data to
 third countries is based on the EU Commission's standard contractual
 clauses.
 
-The use of Vercel is based on Art. 6(1)(f) GDPR. We have a legitimate
+The use of Cloudflare is based on Art. 6(1)(f) GDPR. We have a legitimate
 interest in the most reliable, secure, and fast presentation and provision
 of our website.
 
-Further information can be found in Vercel's privacy policy at:
-[https://vercel.com/legal/privacy-policy](https://vercel.com/legal/privacy-policy).
+Further information can be found in Cloudflare's privacy policy at:
+[https://www.cloudflare.com/privacypolicy/](https://www.cloudflare.com/privacypolicy/).
+
+### Protection against abuse (Cloudflare Turnstile)
+
+To keep our forms and AI features from being abused by automated programs, we
+limit the number of requests per minute based on your IP address or, when you
+are signed in, your GitHub username. When you subscribe to the newsletter,
+chat without signing in, create a workspace, or use the workspace template,
+we also use Cloudflare Turnstile to check that a person is making the
+request. Turnstile is loaded only when you use one of these features and
+processes technical signals such as your IP address and details of your
+browser and connection. Once the check is passed, we remember this for one
+hour in the **\_\_Host-human** cookie.
+
+This processing is based on Art. 6(1)(f) GDPR; our legitimate interest is to
+protect our services from automated access. Where information on your device
+is accessed, this is strictly necessary for the feature you requested
+(§ 25(2) no. 2 TDDDG). According to Cloudflare, it also uses these signals as
+a controller in its own right to improve the detection of automated access.
+Further information:
+[https://www.cloudflare.com/turnstile-privacy-policy/](https://www.cloudflare.com/turnstile-privacy-policy/).
 
 ## 3. General information and mandatory information
 
@@ -256,16 +280,25 @@ read by third parties.
 Our website uses only technically necessary cookies. These are required to
 provide the basic functions of the website and your personal workspace:
 
-- **session** – an encrypted httpOnly cookie that stores your session and
-  your workspace settings (e.g. the connected GitHub repository and the
-  selected AI model) for up to 30 days.
-- **oauth_state** – a short-lived cookie that protects the GitHub sign-in
-  process against attacks and is deleted once sign-in is complete.
-- **fu** – a signed httpOnly cookie that counts daily usage of our free AI
-  quota and resets every day.
+- **\_\_Host-session** – an encrypted httpOnly cookie that stores your
+  session and your workspace settings (e.g. the connected GitHub repository
+  and the selected AI model). It ends no later than 30 days after you sign
+  in, or when you log out.
+- **\_\_Host-oauth-state** – a cookie that protects the GitHub sign-in
+  process from attacks. It is deleted once sign-in is complete, after 30
+  minutes at the latest.
+- **\_\_Host-auth-next** – a cookie that remembers for up to 10 minutes which
+  page to return you to after you set up our GitHub App.
+- **\_\_Host-human** – a cookie that records for one hour, after a passed
+  check, that a person is using the website (see section 2).
 - **ue_consent** – a cookie that stores the choices you make in our cookie
   banner (analytics and external content, on or off) for 6 months, so we
   can honor them on every page.
+
+Your browser also stores drafts from the chat and the workspace template and
+your display settings on your device (local storage), e.g. whether the sidebar
+is open. The browser does not send this storage to us by itself; you can
+delete it in your browser at any time.
 
 These cookies are necessary for the operation of the website and the
 provision of the functions you request. They are set on the basis of § 25(2)
@@ -280,9 +313,9 @@ optional categories. Your choice is stored in the **ue_consent** cookie
 listed above; you can change or withdraw it at any time via "Cookie
 settings" in the footer.
 
-With your consent, we use Vercel Analytics, a usage-statistics service by
-Vercel Inc., USA (see section 2), to understand how our website is used.
-Vercel Analytics works without cookies and does not track you across
+With your consent, we use Cloudflare Web Analytics, a usage-statistics service by
+Cloudflare, Inc., USA (see section 2), to understand how our website is used.
+Cloudflare Web Analytics works without cookies and does not track you across
 websites; it processes information such as pages viewed, the referring
 page, device and browser type, and your approximate country. The service is
 activated only after you opt in via the cookie banner (§ 25(1) TDDDG,
@@ -353,6 +386,11 @@ App with the permissions you grant; access tokens are stored exclusively in
 your encrypted session cookie. We do not operate our own database holding
 your workspace content.
 
+So that a session really ends when you log out, we keep a list of active
+sessions at Cloudflare: a random identifier and the expiry date, stored under
+a pseudonym of your GitHub username. Entries are deleted when you log out,
+and after 30 days at the latest.
+
 Your content therefore remains in your GitHub account and under your
 control: you can view, export, reuse with other tools, share, or delete it
 at any time, and you can remove our app at any time in your GitHub settings.
@@ -372,26 +410,27 @@ statement:
 We offer AI-powered features, in particular a chatbot (AI assistant) that
 supports teachers in planning and creating teaching materials.
 
-### Technical implementation via the Vercel AI Gateway
+### Technical implementation via Cloudflare
 
-Your requests to the AI assistant are routed through the Vercel AI Gateway
-(provider: Vercel Inc., USA) to various AI model providers. We test and
-switch the models used in the background in order to achieve the best
-possible results; the provider or model answering your request may therefore
-vary. In doing so, the content of your inputs and any context data required
-for the response (e.g. content from your workspace) is transmitted to the
-gateway and the respective model provider. Processing in the USA and
-possibly other third countries cannot be excluded; where available, it is
-based on the EU Commission's standard contractual clauses or the EU-US Data
-Privacy Framework.
+Without your own API key, your requests are currently answered by the language
+model GLM-4.7-Flash from the provider Z.ai. It runs on Cloudflare's servers
+(Workers AI, see section 2); no data is transmitted to Z.ai itself. To select
+suitable materials, we additionally use a model by Cloudflare, even if you
+use your own key. Requests pass
+through the Cloudflare AI Gateway; we have switched off its logging, so your
+conversations are not stored there. The content of your input and the context
+data needed for the answer (e.g. content from your workspace) are
+transmitted. Processing in the USA and possibly other third countries cannot
+be ruled out; it is based on the EU-US Data Privacy Framework or the EU
+Commission's standard contractual clauses. If we change the model or the
+provider, we will update this section.
 
-### No training on your data – where possible
+### No training with your data
 
-We configure our requests so that your data is, as far as possible, not used
-to train AI models ("opt-out"). However, individual model providers may
-ignore this setting; we have no control over this. **Please therefore do not
-enter particularly confidential personal data into the chatbot – in
-particular no data about students.**
+According to Cloudflare, it does not use the content of your requests to train
+AI models and does not store it for longer than needed to answer. **Even so,
+do not enter any particularly confidential personal data into the chatbot –
+especially no data about students.**
 
 ### Your own API key ("bring your own key")
 
@@ -402,8 +441,11 @@ full control over the terms and data processing; the privacy policies of the
 respective provider apply in addition. Your key is stored exclusively in
 your encrypted session cookie and is used only for your own requests.
 
-Without your own key, we provide a free quota via the Vercel AI Gateway,
-which is subject to fair, daily-limited use (see the "Cookies" section).
+Without your own key, we provide a free quota, which is subject to fair,
+daily-limited use. For this we count each day's usage on our server at
+Cloudflare, stored under a pseudonym of your GitHub username or, if you are
+not signed in, your IP address. The counter is deleted no later than two days
+after the last use.
 
 ### Legal bases and notes
 
@@ -421,7 +463,7 @@ community. This website merely links to our profiles; **no social media
 plugins** are embedded. Therefore, no data is transmitted to these platforms
 when you visit our website – only when you follow a link do you leave our
 website, and the terms of the respective platform apply. The same applies to
-the "share" links in our articles (e.g. Facebook, X, LinkedIn, WhatsApp):
+the "share" links in our articles (Facebook, X, and LinkedIn):
 they are plain links that only establish a connection to the respective
 platform when clicked.
 
