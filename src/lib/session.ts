@@ -100,9 +100,12 @@ export async function getSession(): Promise<Session | null> {
 }
 
 /** Encrypt and store the session cookie. Its end stays where signing in put
- *  it. Only callable where cookies can be set (Route Handlers), not while a
- *  Server Component renders. */
+ *  it. A session that was ended while this request ran stays ended. Only
+ *  callable where cookies can be set (Route Handlers), not while a Server
+ *  Component renders. */
 export async function setSession(data: Session): Promise<void> {
+  const registry = await registryOf(data.user.login);
+  if (!(await registry.isLive(data.sid))) return;
   const expires = data.signedInAt + SESSION_MAX_AGE;
   const jwt = await new EncryptJWT({ ...data })
     .setProtectedHeader({ alg: "dir", enc: "A256GCM" })

@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import {
   expect,
   test as base,
@@ -126,3 +127,22 @@ export async function createWorkspace(page: Page, login: string) {
 
 export const sessionCookie = async (context: BrowserContext) =>
   (await context.cookies()).find(({ name }) => name === "__Host-session");
+
+/** WCAG 2.2 AA, as far as a program can tell. */
+export async function checkAccessibility(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    // The wordmark: WCAG doesn't ask for contrast in logos.
+    .exclude('[aria-label="Unite Education — home"]')
+    .analyze();
+  expect(
+    violations.flatMap(({ id, nodes }) =>
+      nodes
+        .slice(0, 6)
+        .map(
+          ({ target, any }) =>
+            `${id}: ${target.join(" ")} ${any[0]?.message ?? ""}`,
+        ),
+    ),
+  ).toEqual([]);
+}

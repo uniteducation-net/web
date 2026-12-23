@@ -112,6 +112,9 @@ export function resolveModel(session: Session): LanguageModel {
   return freeModel();
 }
 
+/** Longest silence before an answer counts as failed. */
+export const ANSWER_TIMEOUT_MS = 90_000;
+
 function statusCodeOf(error: unknown): number | undefined {
   if (APICallError.isInstance(error) || StreamProviderError.isInstance(error)) {
     return error.statusCode;

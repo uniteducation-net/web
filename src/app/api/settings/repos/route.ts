@@ -5,6 +5,7 @@
 // (01) — degrade to `null` instead of throwing so Settings keeps working.
 // Plan: docs/plans/icm-workspace-plan/12-settings.md
 
+import { logError } from "@/lib/log";
 import { NextResponse } from "next/server";
 import { RequestError } from "octokit";
 import { getSession } from "@/lib/session";
@@ -41,7 +42,7 @@ export async function GET() {
         { status: 502 },
       );
     }
-    console.error("settings repos list failed:", err);
+    logError("settings repos list failed", err);
     return NextResponse.json({ error: "repos_failed" }, { status: 500 });
   }
 }

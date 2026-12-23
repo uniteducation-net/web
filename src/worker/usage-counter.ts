@@ -12,7 +12,11 @@ const today = () => new Date().toISOString().slice(0, 10);
 export class UsageCounter extends DurableObject {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    ctx.storage.sql.exec(
+    this.createTable();
+  }
+
+  private createTable() {
+    this.ctx.storage.sql.exec(
       "CREATE TABLE IF NOT EXISTS usage (day TEXT PRIMARY KEY, tokens INTEGER NOT NULL)",
     );
   }
@@ -51,5 +55,6 @@ export class UsageCounter extends DurableObject {
 
   async alarm(): Promise<void> {
     await this.ctx.storage.deleteAll();
+    this.createTable(); // this instance may still be asked
   }
 }

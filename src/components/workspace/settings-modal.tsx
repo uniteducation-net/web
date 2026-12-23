@@ -94,18 +94,19 @@ function initials(user: SessionUser): string {
     .toUpperCase();
 }
 
+/** Resolves to false when the server couldn't be told: then nothing ended. */
 async function logout(router: ReturnType<typeof useRouter>, everywhere = false) {
-  try {
-    await postJson("/api/auth/logout", { everywhere });
-  } catch {
-    // offline — clear locally anyway
-  }
+  const response = await postJson("/api/auth/logout", { everywhere }).catch(
+    () => null,
+  );
+  if (!response?.ok) return false;
   try {
     localStorage.clear();
   } catch {
     // storage unavailable — nothing to clear
   }
   router.replace("/workspace/start");
+  return true;
 }
 
 function base64url(bytes: Uint8Array): string {
@@ -162,6 +163,11 @@ export function SettingsModal({
   const [byokKey, setByokKey] = useState("");
 
   // Workspace switcher
+  const leave = async (everywhere = false) => {
+    setError(null);
+    if (await logout(router, everywhere)) return;
+    setError("Logging out didn't work — please try again.");
+  };
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [repos, setRepos] = useState<RepoEntry[] | null>(null);
@@ -348,7 +354,7 @@ export function SettingsModal({
                   <span className="flex items-center gap-2">
                     {data?.provider === "openrouter" ? (
                       <>
-                        <span className="flex items-center gap-1 text-xs text-primary">
+                        <span className="flex items-center gap-1 text-xs text-link">
                           <Check className="size-3.5" />
                           Connected
                         </span>
@@ -394,7 +400,11 @@ export function SettingsModal({
                           setByokProvider(value as ByokProvider)
                         }
                       >
-                        <SelectTrigger className="w-32" size="sm">
+                        <SelectTrigger
+                          className="w-32"
+                          size="sm"
+                          aria-label="Provider"
+                        >
                           <SelectValue placeholder="Provider" />
                         </SelectTrigger>
                         <SelectContent>
@@ -405,6 +415,7 @@ export function SettingsModal({
                       </Select>
                       <Input
                         type="password"
+                        aria-label="API key"
                         placeholder="sk-…"
                         className="w-40"
                         autoComplete="off"
@@ -434,7 +445,7 @@ export function SettingsModal({
                   onValueChange={(value) => void selectModel(value)}
                   disabled={busy}
                 >
-                  <SelectTrigger className="w-56" size="sm">
+                  <SelectTrigger className="w-56" size="sm" aria-label="Model">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -518,7 +529,7 @@ export function SettingsModal({
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => logout(router)}
+                onClick={() => void leave()}
               >
                 <LogOut className="size-3.5" />
                 Unpair GitHub / Log out
@@ -526,7 +537,7 @@ export function SettingsModal({
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => logout(router, true)}
+                onClick={() => void leave(true)}
               >
                 Log out on all devices
               </Button>

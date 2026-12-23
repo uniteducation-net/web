@@ -1,4 +1,4 @@
-import { ArrowRight, Scale, ScrollText, ShieldCheck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import React from "react";
 
@@ -11,41 +11,22 @@ interface LegalItem {
   title: string;
   description: string;
   link: string;
-  lastUpdated?: string;
+  lastUpdated?: string | null;
 }
 
 interface LegalOverviewProps {
-  heading?: string;
-  items?: LegalItem[];
-  readText?: string;
-  lastUpdatedText?: string;
+  heading: string;
+  items: LegalItem[];
+  readText: string;
+  lastUpdatedText: string;
   className?: string;
 }
 
 const LegalOverview = ({
-  heading = "Legal",
-  readText = "Read",
-  lastUpdatedText = "Last updated",
-  items = [
-    {
-      icon: <Scale />,
-      title: "Legal Notice",
-      description: "Who we are and how to reach us.",
-      link: "#",
-    },
-    {
-      icon: <ShieldCheck />,
-      title: "Privacy Policy",
-      description: "How we handle your data.",
-      link: "#",
-    },
-    {
-      icon: <ScrollText />,
-      title: "Terms of Service",
-      description: "The rules for using this site.",
-      link: "#",
-    },
-  ],
+  heading,
+  readText,
+  lastUpdatedText,
+  items,
   className,
 }: LegalOverviewProps) => {
   return (
@@ -64,13 +45,14 @@ const LegalOverview = ({
                     {item.icon}
                   </span>
                   <div className="flex flex-col gap-1">
-                    <h3 className="font-heading font-semibold">
+                    <h2 className="font-heading font-semibold">
                       {item.title}
-                    </h3>
-                    <p className="text-sm text-muted-foreground">
-                      {lastUpdatedText}
-                      {item.lastUpdated ? `: ${item.lastUpdated}` : ""}
-                    </p>
+                    </h2>
+                    {item.lastUpdated && (
+                      <p className="text-sm text-muted-foreground">
+                        {`${lastUpdatedText}: ${item.lastUpdated}`}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <p className="order-1 font-heading text-2xl font-semibold tracking-tight md:order-none md:col-span-2">
@@ -81,7 +63,10 @@ const LegalOverview = ({
                     className="order-3 ml-auto w-fit gap-2 md:order-none"
                     href={item.link}
                   >
-                    <span>{readText}</span>
+                    <span>
+                      {readText}
+                      <span className="sr-only">: {item.title}</span>
+                    </span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </Button>

@@ -29,7 +29,10 @@ const LanguageSwitcher = ({ languageLabel }: LanguageSwitcherProps) => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" aria-label={languageLabel}>
+        <Button
+          variant="ghost"
+          aria-label={`${languageLabel}: ${localeNames[lang]}`}
+        >
           <Globe className="size-4" />
           {localeNames[lang]}
           <ChevronDown className="size-3 opacity-50" />

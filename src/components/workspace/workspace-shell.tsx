@@ -19,7 +19,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { postJson } from "@/lib/api-client";
+import { postJson, showWorkspace } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { AgentPanel } from "./agent-panel";
 import { LeaveWorkspaceDialog } from "./editor/leave-workspace-dialog";
@@ -62,6 +62,7 @@ interface WorkspaceShellProps {
 
 export function WorkspaceShell({ repo, user, className }: WorkspaceShellProps) {
   const router = useRouter();
+  useEffect(() => showWorkspace(repo), [repo]);
   // 10 step 4 — default landing document: the workspace root CONTEXT.md
   // (ICM Layer 1, "Where do I go?"). Corrected to the first tree entry on
   // mount if the repo has no root CONTEXT.md.

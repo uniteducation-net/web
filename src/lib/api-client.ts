@@ -1,6 +1,6 @@
 // Calls from the pages to our own writing routes. Browser only.
 
-import { HUMAN_CHECK_HEADER } from "./human-check";
+import { HUMAN_CHECK_HEADER, WORKSPACE_HEADER } from "./human-check";
 
 interface ApiError {
   error?: string;
@@ -13,20 +13,28 @@ const readError = async (response: Response): Promise<ApiError> =>
     .json()
     .catch(() => null)) as ApiError | null) ?? {};
 
+/** The workspace this tab shows. It goes along with every write, so that a
+ *  tab still showing another one can't write into it. */
+let shownWorkspace: string | null = null;
+export const showWorkspace = (repo: { owner: string; name: string }) => {
+  shownWorkspace = `${repo.owner}/${repo.name}`;
+};
+
 /** fetch, plus the human check when the server asks for it (once an hour). */
 export async function apiFetch(
   path: string,
-  init: RequestInit,
+  request: RequestInit,
 ): Promise<Response> {
+  const init = { ...request, headers: new Headers(request.headers) };
+  if (shownWorkspace) init.headers.set(WORKSPACE_HEADER, shownWorkspace);
   const response = await fetch(path, init);
   if (response.status !== 403) return response;
   if ((await readError(response)).error !== "human_check_required") {
     return response;
   }
   const { solveHumanCheck } = await import("./turnstile");
-  const headers = new Headers(init.headers);
-  headers.set(HUMAN_CHECK_HEADER, await solveHumanCheck());
-  return fetch(path, { ...init, headers });
+  init.headers.set(HUMAN_CHECK_HEADER, await solveHumanCheck());
+  return fetch(path, init);
 }
 
 export const postJson = (path: string, body: unknown): Promise<Response> =>

@@ -106,7 +106,7 @@ const AboutTeam = ({ members, locale, dict, className }: AboutTeamProps) => {
           </h3>
           <p className="col-span-3 sm:col-span-2 sm:text-lg">
             {dict.join.text1}
-            <Link href={`/${locale}/volunteers`} className="underline">
+            <Link href={`/${locale}/get-involved/volunteer`} className="underline">
               {dict.join.linkText}
             </Link>
             {dict.join.text2}

@@ -1,11 +1,13 @@
 import { MapPin } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 
 import { ContentArticle } from "@/components/content/content-article";
 import { Button } from "@/components/ui/button";
 import { hasLocale } from "@/i18n-config";
 import { getContent, getSlugs } from "@/lib/content";
+import { isUpcoming } from "@/lib/events";
 import { localeAlternates, serializeJsonLd, siteUrl } from "@/lib/site";
 import { formatDate } from "@/lib/utils";
 import { getDictionary } from "../../dictionaries";
@@ -41,6 +43,7 @@ export default async function EventPage({
   const { lang, entry } = await load(params);
   const { frontmatter, Content } = entry;
   const dict = await getDictionary(lang);
+  await connection(); // the button goes when the event is over
 
   const eventLd = {
     "@context": "https://schema.org",
@@ -90,7 +93,7 @@ export default async function EventPage({
       }
     >
       <Content />
-      {frontmatter.registrationUrl && (
+      {frontmatter.registrationUrl && isUpcoming(frontmatter) && (
         <Button asChild className="mt-4 not-prose">
           <a
             href={frontmatter.registrationUrl}

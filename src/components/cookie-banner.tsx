@@ -97,7 +97,7 @@ const CookieBannerCard = ({
       </p>
       <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       <p className="mt-1 text-xs font-medium text-muted-foreground">
-        <Link href={privacyHref} className="text-primary hover:underline">
+        <Link href={privacyHref} className="text-link underline">
           {privacyLinkText}
         </Link>
       </p>

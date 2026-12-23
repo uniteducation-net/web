@@ -151,8 +151,8 @@ const ICM_REFERENCE_FALLBACK =
 
 /**
  * The v1 toolset (11 step 4): list, read, write. No shell, no search, no
- * deployments. `writeFile` fetches the current sha itself when the file
- * already exists (the agent never sees shas).
+ * deployments. The agent never sees shas: they are remembered when it reads a
+ * file, so that it can only replace the version it has read.
  */
 export function createWorkspaceTools({
   installationId,
@@ -161,6 +161,9 @@ export function createWorkspaceTools({
   onWrite,
   allowance,
 }: WorkspaceToolContext) {
+  /** Path → sha of the version the assistant knows. */
+  const known = new Map<string, string>();
+
   return {
     listFiles: tool({
       description:
@@ -199,6 +202,7 @@ export function createWorkspaceTools({
             `File too large for the assistant (${file.content.length} characters) — edit it on GitHub.`,
           );
         }
+        known.set(path, file.sha);
         return { path, content: file.content };
       },
     }),
@@ -223,23 +227,31 @@ export function createWorkspaceTools({
             `Invalid path: ${path} (hidden or config paths starting with "." can't be written by the assistant)`,
           );
         }
-        // Fetch the current sha when the file exists — required for updates.
-        let sha: string | undefined;
+        const sha = known.get(path);
         try {
-          sha = (await readFile(installationId, owner, repo, path)).sha;
+          const written = await writeFile(
+            installationId,
+            owner,
+            repo,
+            path,
+            content,
+            message,
+            sha,
+          );
+          known.set(path, written.sha);
         } catch (err) {
-          // 404 → new file; anything else is a real failure.
-          if (!(err instanceof RequestError && err.status === 404)) throw err;
+          // The teacher may have changed the file in the meantime.
+          if (
+            err instanceof RequestError &&
+            (err.status === 409 || err.status === 422)
+          ) {
+            known.delete(path);
+            throw new Error(
+              `${path} exists in a version you haven't read. Read it now, keep what is in it, then write again.`,
+            );
+          }
+          throw err;
         }
-        await writeFile(
-          installationId,
-          owner,
-          repo,
-          path,
-          content,
-          message,
-          sha,
-        );
         onWrite?.(path);
         return { path, created: !sha };
       },
@@ -296,13 +308,22 @@ export function createWorkspaceTools({
         // 1. The profile (old workspaces may lack it — evaluate anyway). Any
         //    failure but "not there" stops here: writing without having read
         //    would replace the teacher's file.
-        let profile: string | null = null;
-        try {
-          const file = await readFile(installationId, owner, repo, PROFILE_MAIN);
-          profile = file.content;
-        } catch (err) {
-          if (!(err instanceof RequestError && err.status === 404)) throw err;
-        }
+        const readProfile = async (ref?: string) => {
+          try {
+            const file = await readFile(
+              installationId,
+              owner,
+              repo,
+              PROFILE_MAIN,
+              ref,
+            );
+            return file.content;
+          } catch (err) {
+            if (err instanceof RequestError && err.status === 404) return null;
+            throw err;
+          }
+        };
+        const profile = await readProfile();
 
         // 2. Step folders so far: used resource paths + done categories (the
         //    dedupe record lives in each step file's frontmatter).
@@ -368,17 +389,24 @@ export function createWorkspaceTools({
           installationId,
           owner,
           repo,
-          [
+          // The profile is read again: the teacher may have changed it while
+          // the step was being prepared.
+          async (head) => [
             ...files,
             {
               path: PROFILE_MAIN,
-              content: appendProgress(profile, reflection, nextGoal),
+              content: appendProgress(
+                await readProfile(head),
+                reflection,
+                nextGoal,
+              ),
             },
           ],
           `Add step ${stepNumber}: ${resource.title}`,
         );
         for (const { path } of files) onWrite?.(path);
         onWrite?.(PROFILE_MAIN);
+        known.delete(PROFILE_MAIN);
 
         return {
           created: true as const,

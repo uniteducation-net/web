@@ -7,48 +7,29 @@ import { useRef } from "react";
 import { Badge } from "@/components/ui/badge";
 import { IllustrationImage } from "@/components/illustration-image";
 import { cn } from "@/lib/utils";
-const DATA = [
-  {
-    title: "Our Mission",
-    description:
-      "We build a free online platform for emerging educators who teach in classrooms without a formal teaching background or training.",
-    image: {
-      src: "/illustrations/online-learning.svg",
-      alt: "Our Mission",
-    },
-  },
-  {
-    title: "More Than Subject Matter",
-    description:
-      "To deliver quality classes for students, teachers need to be trained in more than just the subject matter. Our platform helps them develop the essential skills to teach well, no matter the age group, school form, or subject.",
-    image: {
-      src: "/illustrations/ideas-flow.svg",
-      alt: "More Than Subject Matter",
-    },
-    reverse: true,
-  },
-  {
-    title: "7 Content Areas",
-    description:
-      "Teaching & Learning Fundamentals, Teacher Presence & Communication, Classroom Management, Inclusive Training, Context-Responsive Teaching, Ethics & Safeguarding, and Teacher Growth & Wellbeing.",
-    image: {
-      src: "/illustrations/five-year-plan.svg",
-      alt: "7 Content Areas",
-    },
-  },
-  {
-    title: "Your Personal Path",
-    description:
-      "On the platform, AI helps you analyze which skills are most relevant for your use case and build your own personalized learning path — to follow at your own speed and liking.",
-    image: {
-      src: "/illustrations/set-preferences.svg",
-      alt: "Your Personal Path",
-    },
-    reverse: true,
-  },
+
+/** Order matches dict.aboutMission.items. */
+const IMAGES = [
+  "/illustrations/online-learning.svg",
+  "/illustrations/ideas-flow.svg",
+  "/illustrations/five-year-plan.svg",
+  "/illustrations/set-preferences.svg",
 ];
 
-const AboutMission = () => {
+interface AboutMissionProps {
+  dict: {
+    label: string;
+    heading: string;
+    items: { title: string; description: string }[];
+  };
+}
+
+const AboutMission = ({ dict }: AboutMissionProps) => {
+  const items = dict.items.map((item, i) => ({
+    ...item,
+    image: IMAGES[i],
+    reverse: i % 2 === 1,
+  }));
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({
     target: ref,
@@ -65,10 +46,10 @@ const AboutMission = () => {
             className="w-fit gap-1 bg-card px-3 text-sm font-normal tracking-tight shadow-sm"
           >
             <Target className="size-4" />
-            <span>Our Mission</span>
+            <span>{dict.label}</span>
           </Badge>
           <h2 className="font-heading text-title font-semibold">
-            Building the skills to teach
+            {dict.heading}
           </h2>
         </div>
       </div>
@@ -86,15 +67,15 @@ const AboutMission = () => {
             />
           </div>
         </div>
-        {DATA.map((item, index) => (
+        {items.map((item, index) => (
           <div key={index} className="relative flex">
             <div
-              className={`flex w-full justify-center px-1 py-10 text-end md:gap-6 lg:gap-10 ${item?.reverse ? "lg:flex-row-reverse lg:text-start" : ""} `}
+              className={`flex w-full justify-center px-1 py-10 text-end md:gap-6 lg:gap-10 ${item.reverse ? "lg:flex-row-reverse lg:text-start" : ""} `}
             >
               <div className="flex-1 max-lg:hidden">
                 <h3 className="text-2xl tracking-[-0.96px]">{item.title}</h3>
                 <p
-                  className={`mt-2.5 max-w-[300px] tracking-[-0.32px] text-balance text-muted-foreground ${item?.reverse ? "" : "ml-auto"}`}
+                  className={`mt-2.5 max-w-[300px] tracking-[-0.32px] text-balance text-muted-foreground ${item.reverse ? "" : "ml-auto"}`}
                 >
                   {item.description}
                 </p>
@@ -107,15 +88,15 @@ const AboutMission = () => {
                   </p>
                 </div>
                 <div className="flex items-start justify-start">
-                  <div className={` ${item?.reverse ? "lg:ml-auto" : ""}`}>
+                  <div className={` ${item.reverse ? "lg:ml-auto" : ""}`}>
                     <div className="px-6 lg:px-10">
                       <DiagonalPattern className="h-6 lg:h-10" />
                     </div>
                     <div className="relative grid grid-cols-[auto_1fr_auto] items-stretch">
                       <DiagonalPattern className="h-full w-6 lg:w-10" />
                       <IllustrationImage
-                        src={item.image.src}
-                        alt={item.image.alt}
+                        src={item.image}
+                        alt=""
                         className="aspect-[4/5] w-[400px] max-w-full"
                         imageClassName="dark:invert"
                       />

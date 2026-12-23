@@ -39,8 +39,8 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   return (
     <>
       <HomeHero dict={dict.homeHero} lang={lang} />
-      <UNQuote />
-      <HowItWorks />
+      <UNQuote dict={dict.unQuote} />
+      <HowItWorks dict={dict.howItWorks} />
       <ActiveMembers
         members={activeMembers}
         locale={lang}

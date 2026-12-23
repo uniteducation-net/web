@@ -3,6 +3,7 @@
 // it in state for safe writes (11 — optimistic-concurrency PUT below).
 // Plan: docs/plans/icm-workspace-plan/10-markdown-preview.md
 
+import { logError } from "@/lib/log";
 import { NextResponse, type NextRequest } from "next/server";
 import { RequestError } from "octokit";
 import { getSession } from "@/lib/session";
@@ -67,7 +68,7 @@ export async function GET(request: NextRequest) {
         { status: 502 },
       );
     }
-    console.error("workspace file read failed:", err);
+    logError("workspace file read failed", err);
     return NextResponse.json({ error: "read_failed" }, { status: 500 });
   }
 }
@@ -89,6 +90,7 @@ export async function PUT(request: NextRequest) {
     route: "file",
     rate: "wide",
     login: session.user.login,
+    workspace: session.repo,
   });
   if (refused) return refused;
 
@@ -153,7 +155,7 @@ export async function PUT(request: NextRequest) {
         { status: 502 },
       );
     }
-    console.error("workspace file write failed:", err);
+    logError("workspace file write failed", err);
     return NextResponse.json({ error: "write_failed" }, { status: 500 });
   }
 }

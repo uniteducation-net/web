@@ -31,7 +31,11 @@ import {
   NonMarkdownNotice,
 } from "./editor-states";
 import { useEditorFile } from "./use-editor-file";
-import type { FileData, WorkspaceFileApi } from "./workspace-file-api";
+import {
+  FileRefused,
+  type FileData,
+  type WorkspaceFileApi,
+} from "./workspace-file-api";
 
 const TiptapEditor = dynamic(
   () => import("./tiptap-editor").then((m) => m.TiptapEditor),
@@ -185,6 +189,15 @@ export function WorkspaceEditor({
     return () => clearTimeout(timer);
   }, [saveError]);
 
+  // What was typed while the save was on its way isn't in the file yet.
+  const settle = (ed: Editor, sent: string) => {
+    if (editorInstanceRef.current !== ed) return;
+    baselineRef.current = normalizeMarkdown(sent);
+    dirtyRef.current = normalizeMarkdown(ed.getMarkdown()) !== baselineRef.current;
+    setDirty(dirtyRef.current);
+    setConflict(null);
+  };
+
   const save = async (): Promise<boolean> => {
     const ed = editorInstanceRef.current;
     if (!ed || !file) return false;
@@ -194,7 +207,8 @@ export function WorkspaceEditor({
     savingRef.current = true;
     setSaving(true);
     try {
-      const markdown = splitFrontmatter(file.content).header + ed.getMarkdown();
+      const sent = ed.getMarkdown();
+      const markdown = splitFrontmatter(file.content).header + sent;
       // Two attempts: a 401 opens the reconnect popup once, then the write
       // retries with the same in-memory buffer — nothing is lost.
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -212,15 +226,16 @@ export function WorkspaceEditor({
           return false;
         }
         markSaved({ path: file.path, content: markdown, sha: res.sha });
-        baselineRef.current = normalizeMarkdown(ed.getMarkdown());
-        dirtyRef.current = false;
-        setDirty(false);
-        setConflict(null);
-        return true;
+        settle(ed, sent);
+        return !dirtyRef.current;
       }
       return false;
-    } catch {
-      setSaveError("Couldn't save — try again.");
+    } catch (error) {
+      setSaveError(
+        error instanceof FileRefused
+          ? error.message
+          : "Couldn't save — try again.",
+      );
       return false;
     } finally {
       savingRef.current = false;
@@ -286,7 +301,8 @@ export function WorkspaceEditor({
     if (!ed || !file) return;
     setConflictBusy(true);
     try {
-      const markdown = splitFrontmatter(file.content).header + ed.getMarkdown();
+      const sent = ed.getMarkdown();
+      const markdown = splitFrontmatter(file.content).header + sent;
       // Two attempts: a 401 (read OR write) opens the reconnect popup once.
       for (let attempt = 0; attempt < 2; attempt++) {
         // Re-read purely for the fresh sha, then overwrite the remote change.
@@ -302,14 +318,15 @@ export function WorkspaceEditor({
         }
         if (res === "sha_mismatch") return; // raced again — keep the banner up
         markSaved({ path, content: markdown, sha: res.sha });
-        baselineRef.current = normalizeMarkdown(ed.getMarkdown());
-        dirtyRef.current = false;
-        setDirty(false);
-        setConflict(null);
+        settle(ed, sent);
         return;
       }
-    } catch {
-      setSaveError("Couldn't save — try again.");
+    } catch (error) {
+      setSaveError(
+        error instanceof FileRefused
+          ? error.message
+          : "Couldn't save — try again.",
+      );
     } finally {
       setConflictBusy(false);
     }

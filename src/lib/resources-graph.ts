@@ -9,6 +9,7 @@
 
 // Server-only module — never import from client components.
 
+import { logError } from "./log";
 import { env } from "cloudflare:workers";
 
 export interface ResourceDocMeta {
@@ -256,7 +257,7 @@ async function loadSnapshot(): Promise<Snapshot | null> {
       cache.checkedAt = Date.now(); // unchanged, or gone: keep the last one
     }
   } catch (err) {
-    console.error("[resources] snapshot could not be read", err);
+    logError("[resources] snapshot could not be read", err);
   }
   return cache?.snapshot ?? null;
 }

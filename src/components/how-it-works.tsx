@@ -17,66 +17,36 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
-const steps = [
-  {
-    id: 1,
-    header: "We Learn from Teachers",
-    excerpt:
-      "We talk to teachers worldwide to understand what they need to do their jobs.",
-    icon: <GraduationCap className="h-auto w-5" />,
-    title: "We Learn from Teachers",
-    description:
-      "We personally talk to teachers from all over the world to hear their insights on what they need to do their jobs well.",
-    image: "/illustrations/educator.svg",
-    alt: "Illustration of an educator teaching",
-  },
-  {
-    id: 2,
-    header: "We Gather Resources & Research",
-    excerpt:
-      "Teachers' input, our research, and expert collaboration shape everything we build.",
-    icon: <BookOpen className="h-auto w-5" />,
-    title: "We Gather Resources & Research",
-    description:
-      "Based on input from teachers, our own research, and work with professionals, we build personalized courses and suggest tailored content and resources.",
-    image: "/illustrations/team-collaboration.svg",
-    alt: "Illustration of a team collaborating",
-  },
-  {
-    id: 3,
-    header: "We Put the Latest Technology to Work",
-    excerpt:
-      "We deliver knowledge, resources, and tools to teachers everywhere.",
-    icon: <Rocket className="h-auto w-5" />,
-    title: "We Put the Latest Technology to Work",
-    description:
-      "We deliver the knowledge, resources, tools, and technology teachers need around the globe using the latest technologies.",
-    image: "/illustrations/deploy-globally.svg",
-    alt: "Illustration of a global technology deployment",
-  },
-  {
-    id: 4,
-    header: "Accessible to All, Free Forever",
-    excerpt: "Every teacher gets full access to these resources for free.",
-    icon: <HeartHandshake className="h-auto w-5" />,
-    title: "Accessible to All, Free Forever",
-    description:
-      "New and existing teachers get access to all of these resources for free — forever.",
-    image: "/illustrations/showing-support.svg",
-    alt: "Illustration of people supporting each other",
-  },
+/** Order matches dict.howItWorks.steps. */
+const VISUALS = [
+  { Icon: GraduationCap, image: "/illustrations/educator.svg" },
+  { Icon: BookOpen, image: "/illustrations/team-collaboration.svg" },
+  { Icon: Rocket, image: "/illustrations/deploy-globally.svg" },
+  { Icon: HeartHandshake, image: "/illustrations/showing-support.svg" },
 ];
+
+interface HowItWorksDict {
+  heading: string;
+  steps: {
+    title: string;
+    excerpt: string;
+    description: string;
+    imageAlt: string;
+  }[];
+}
 
 interface HowItWorksProps {
   className?: string;
+  dict: HowItWorksDict;
 }
 
-const HowItWorks = ({ className }: HowItWorksProps) => {
+const HowItWorks = ({ className, dict }: HowItWorksProps) => {
+  const steps = dict.steps.map((step, i) => ({ id: i + 1, ...VISUALS[i], ...step }));
   return (
     <section className={cn("py-32", className)}>
       <div className="container">
         <h2 className="mb-10 text-center font-heading text-title font-semibold">
-          How It Works
+          {dict.heading}
         </h2>
         <Accordion
           type="single"
@@ -96,9 +66,9 @@ const HowItWorks = ({ className }: HowItWorksProps) => {
               <AccordionTrigger className="items-start text-left hover:no-underline">
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center gap-1.5">
-                    {step.icon}
+                    <step.Icon className="h-auto w-5" />
                     <span className="text-base font-semibold">
-                      {step.header}
+                      {step.title}
                     </span>
                   </div>
                   <p className="text-sm text-muted-foreground">
@@ -116,7 +86,7 @@ const HowItWorks = ({ className }: HowItWorksProps) => {
                   </div>
                   <IllustrationImage
                     src={step.image}
-                    alt={step.alt}
+                    alt={step.imageAlt}
                     className="aspect-video max-h-[450px] w-full rounded-xl border"
                   />
                 </div>
@@ -145,9 +115,9 @@ const HowItWorks = ({ className }: HowItWorksProps) => {
                 <span className="absolute top-0 bottom-0 left-0 h-full w-[3px] bg-primary transition-opacity duration-300 group-data-[state=inactive]:opacity-0"></span>
                 <div className="flex w-full items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
-                    {step.icon}
+                    <step.Icon className="h-auto w-5" />
                     <span className="text-base font-semibold">
-                      {step.header}
+                      {step.title}
                     </span>
                   </div>
                   <ChevronRight className="h-auto w-4 shrink-0" />
@@ -170,7 +140,7 @@ const HowItWorks = ({ className }: HowItWorksProps) => {
               </div>
               <IllustrationImage
                 src={step.image}
-                alt={step.alt}
+                alt={step.imageAlt}
                 className="aspect-video max-h-[450px] w-full rounded-xl"
               />
             </TabsContent>

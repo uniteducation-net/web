@@ -45,11 +45,11 @@ export default async function AboutPage({
   return (
     <>
       <AboutHero dict={dict.aboutHero} />
-      <AboutMission />
-      <AboutValues />
+      <AboutMission dict={dict.aboutMission} />
+      <AboutValues dict={dict.aboutValues} />
       <AboutMilestones
         lang={lang}
-        title={dict.aboutMilestones.title}
+        dict={dict.aboutMilestones}
         milestones={milestones
           .sort(
             (a, b) => (a.frontmatter.order ?? 0) - (b.frontmatter.order ?? 0),

@@ -124,7 +124,7 @@ function ToolActivityRow({ part }: { part: ToolUIPart<AgentUITools> }) {
       {failed ? (
         <CircleAlert className="size-3 shrink-0 text-destructive" />
       ) : done ? (
-        <Check className="size-3 shrink-0 text-primary" />
+        <Check className="size-3 shrink-0 text-link" />
       ) : (
         <Loader size={12} className="shrink-0" />
       )}
@@ -370,7 +370,7 @@ export function AgentPanel({
         >
           {saveStatus === "saved" ? (
             <>
-              <Check className="size-3.5 text-primary" />
+              <Check className="size-3.5 text-link" />
               Chat saved to chats/ ✓
             </>
           ) : (

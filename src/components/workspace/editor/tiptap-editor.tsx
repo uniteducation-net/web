@@ -66,6 +66,7 @@ export function TiptapEditor({
     immediatelyRender: false,
     editorProps: {
       attributes: {
+        "aria-label": "File content",
         // The same prose shell the read-only preview used — reading and
         // writing look identical.
         class:

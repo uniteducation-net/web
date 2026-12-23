@@ -114,6 +114,7 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-link: var(--link);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -166,6 +167,8 @@
   --popover: oklch(0.99 0 0);
   --popover-foreground: oklch(0 0 0);
   --primary: oklch(0.7791 0.1151 182.322);
+  /* The brand teal as text: dark enough to read (4.5:1). */
+  --link: oklch(0.5 0.085 182.322);
   --primary-foreground: oklch(0 0 0);
   --secondary: oklch(0.3687 0.0948 250.301);
   --secondary-foreground: oklch(1 0 0);
@@ -204,6 +207,7 @@
   --popover: oklch(0.18 0 0);
   --popover-foreground: oklch(1 0 0);
   --primary: oklch(0.7791 0.1151 182.322);
+  --link: var(--primary);
   --primary-foreground: oklch(0 0 0);
   --secondary: oklch(0.3687 0.0948 250.301);
   --secondary-foreground: oklch(1 0 0);
@@ -235,6 +239,17 @@
 }
 
 @layer base {
+  /* Whoever asks their device for less motion gets none. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
   * {
     @apply border-border outline-ring/50;
   }

@@ -4,6 +4,7 @@
 // never logged, and never reach the UI beyond the last 4 characters.
 // Plan: docs/plans/icm-workspace-plan/12-settings.md
 
+import { logError } from "@/lib/log";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession, setSession, type Session } from "@/lib/session";
@@ -99,7 +100,7 @@ export async function POST(req: Request) {
           { status: 503 },
         );
       }
-      console.error("settings repo-switch failed:", err);
+      logError("settings repo-switch failed", err);
       return NextResponse.json({ error: "repo_check_failed" }, { status: 500 });
     }
     if (!match) {

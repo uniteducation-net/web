@@ -27,7 +27,6 @@ interface UpdatesNewsletterProps {
   disclaimer: string;
   postsLabel: string;
   allPostsLabel: string;
-  allPostsHref?: string;
   /** Latest updates, passed in from the server — newest first. */
   posts: UpdatesNewsletterPost[];
   className?: string;
@@ -47,7 +46,6 @@ const UpdatesNewsletter = ({
   disclaimer,
   postsLabel,
   allPostsLabel,
-  allPostsHref = "#",
   posts,
   className,
 }: UpdatesNewsletterProps) => {
@@ -87,7 +85,7 @@ const UpdatesNewsletter = ({
                   {postsLabel}
                 </span>
                 <a
-                  href={allPostsHref}
+                  href="#latest"
                   className="group inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
                 >
                   {allPostsLabel}
@@ -106,7 +104,7 @@ const UpdatesNewsletter = ({
                         <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                           {post.category}
                         </span>
-                        <h3 className="text-sm font-medium text-balance transition-colors group-hover:text-primary">
+                        <h3 className="text-sm font-medium text-balance transition-colors group-hover:text-link">
                           {post.title}
                         </h3>
                       </div>

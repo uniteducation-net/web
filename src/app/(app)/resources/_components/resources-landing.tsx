@@ -34,7 +34,7 @@ const ResourcesLanding = () => {
           <ResourceCard
             href="/workspace"
             title="Advice shaped around you"
-            description="Three quick questions, and your AI advisor builds a plan around your classroom and background."
+            description="Six quick questions, and your AI advisor builds a plan around your classroom and background."
             className="md:col-span-5"
           >
             <ChatDemo />

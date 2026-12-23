@@ -3,9 +3,10 @@
 // (Cloudflare Turnstile). Routes call it before they read the body.
 // Server-only module — never import from client components.
 
+import { logError } from "./log";
 import { env } from "cloudflare:workers";
 import { cookies } from "next/headers";
-import { HUMAN_CHECK_HEADER } from "./human-check";
+import { HUMAN_CHECK_HEADER, WORKSPACE_HEADER } from "./human-check";
 import { clientAddress } from "./host";
 import { pseudonym, signToken, verifyToken } from "./server-key";
 
@@ -18,6 +19,9 @@ interface GuardOptions {
   rate: RateClass;
   /** Signed-in routes count per login, the others per address. */
   login?: string;
+  /** The workspace this request writes into. Refused when the calling tab
+   *  still shows another one: the choice is shared by all tabs. */
+  workspace?: { owner: string; name: string };
   /** Ask for the human check (once an hour per visitor). */
   human?: boolean;
 }
@@ -50,10 +54,19 @@ export function isCrossOrigin(request: Request): boolean {
 /** Null when the request may go on, otherwise the answer to send. */
 export async function guardRequest(
   request: Request,
-  { route, rate, login, human }: GuardOptions,
+  { route, rate, login, workspace, human }: GuardOptions,
 ): Promise<Response | null> {
   if (isCrossOrigin(request)) {
     return refuse(403, "access_denied", "This request was not accepted.");
+  }
+
+  const shown = request.headers.get(WORKSPACE_HEADER);
+  if (shown && workspace && shown !== `${workspace.owner}/${workspace.name}`) {
+    return refuse(
+      409,
+      "workspace_changed",
+      "You switched to another workspace in a different tab. Copy anything you still need, then reload this page.",
+    );
   }
 
   const address = clientAddress(request.headers);
@@ -169,7 +182,7 @@ async function verifyTurnstile(
       result.hostname === new URL(request.url).hostname;
     return sameHost ? "passed" : "failed";
   } catch (error) {
-    console.error("human check: Turnstile not reachable", error);
+    logError("human check: Turnstile not reachable", error);
     return "unavailable";
   }
 }

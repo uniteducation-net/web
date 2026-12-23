@@ -21,7 +21,10 @@ export interface Meter {
   /** Reports what a step really used. A model that doesn't say counts as the
    *  whole estimate, never as free. */
   add(tokens: number | undefined): Promise<void>;
-  /** The limit was reached while running: stop after this step. */
+  /** Books another step of the same call before it runs. False: it doesn't fit
+   *  into today's allowance any more, so stop here. */
+  another(estimate: number): Promise<boolean>;
+  /** The limit was reached while running. */
   readonly exhausted: boolean;
   /** The call is over: gives back what was booked but not used. A call that
    *  never gets here (a visitor who left) stays booked at its estimate. */
@@ -50,6 +53,15 @@ async function allowance(subject: string): Promise<Allowance> {
           const extra = spent - booked;
           booked = spent;
           exhausted = (await counter.add(extra)) >= FREE_TIER_DAILY_TOKEN_LIMIT;
+        },
+        async another(next) {
+          const extra = spent + next - booked;
+          if (extra > 0) {
+            booked += extra;
+            exhausted =
+              (await counter.add(extra)) > FREE_TIER_DAILY_TOKEN_LIMIT;
+          }
+          return !exhausted;
         },
         async close() {
           const unused = booked - spent;

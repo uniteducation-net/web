@@ -20,6 +20,7 @@ import {
 import { getSession } from "@/lib/session";
 import {
   activeProvider,
+  ANSWER_TIMEOUT_MS,
   friendlyProviderError,
   FREE_TIER_MAX_OUTPUT_TOKENS,
   isFreeAIAvailable,
@@ -57,6 +58,9 @@ function answerWithNote(errorText: string): Response {
   return createUIMessageStreamResponse({ stream });
 }
 
+const LIMIT_REACHED =
+  "Free daily limit reached — add your own key in Settings ⚙ to keep going.";
+
 export async function POST(req: Request) {
   const session = await getSession();
   if (!session) {
@@ -71,6 +75,7 @@ export async function POST(req: Request) {
     route: "agent",
     rate: "normal",
     login: session.user.login,
+    workspace: session.repo,
   });
   if (refused) return refused;
 
@@ -109,17 +114,13 @@ export async function POST(req: Request) {
     );
   }
 
+  const inputTokens = Math.ceil((size + AGENT_SYSTEM_PROMPT.length) / 4);
   const allowance = await allowanceForLogin(session.user.login);
   const meter = free
-    ? await allowance.open(
-        Math.ceil((size + AGENT_SYSTEM_PROMPT.length) / 4) +
-          FREE_TIER_MAX_OUTPUT_TOKENS,
-      )
+    ? await allowance.open(inputTokens + FREE_TIER_MAX_OUTPUT_TOKENS)
     : null;
   if (free && !meter) {
-    return answerWithNote(
-      "Free daily limit reached — add your own key in Settings ⚙ to keep going.",
-    );
+    return answerWithNote(LIMIT_REACHED);
   }
 
   const { installationId, repo } = session;
@@ -158,16 +159,27 @@ export async function POST(req: Request) {
         // stops as soon as the allowance runs out.
         stopWhen: [
           isStepCount(AGENT_MAX_STEPS),
-          () => meter?.exhausted ?? false,
+          async ({ steps }) => {
+            if (!meter) return false;
+            const last = steps[steps.length - 1];
+            const next =
+              (last.usage.totalTokens ?? inputTokens) +
+              Math.ceil(JSON.stringify(last.toolResults).length / 4) +
+              FREE_TIER_MAX_OUTPUT_TOKENS;
+            return !(await meter.another(next));
+          },
         ],
+        timeout: { chunkMs: ANSWER_TIMEOUT_MS },
         ...(free ? { maxOutputTokens: FREE_TIER_MAX_OUTPUT_TOKENS } : {}),
-        ...(meter
-          ? {
-              onStepEnd: ({ usage }) => meter.add(usage.totalTokens),
-              onEnd: () => waitUntil(meter.close()),
-              onError: () => waitUntil(meter.close()),
-            }
-          : {}),
+        onStepEnd: ({ usage }) => meter?.add(usage.totalTokens),
+        onEnd: () => {
+          if (meter) waitUntil(meter.close());
+        },
+        // Without this the SDK logs the raw error, request included. The
+        // stream below reports it.
+        onError: () => {
+          if (meter) waitUntil(meter.close());
+        },
       });
 
       writer.merge(
@@ -177,6 +189,17 @@ export async function POST(req: Request) {
           onError,
         }) as ReadableStream<InferUIMessageChunk<AgentUIMessage>>,
       );
+      if (!meter) return;
+      const reason = await result.finishReason.then(
+        (value) => value,
+        () => null, // reported through onError
+      );
+      if (reason === "tool-calls" && meter.exhausted) {
+        const id = "allowance";
+        writer.write({ type: "text-start", id });
+        writer.write({ type: "text-delta", id, delta: LIMIT_REACHED });
+        writer.write({ type: "text-end", id });
+      }
     },
   });
 

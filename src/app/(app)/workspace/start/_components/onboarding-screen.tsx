@@ -26,6 +26,7 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { LegalLinks } from "@/components/legal-links";
 import { Logo } from "@/components/logo";
 import type { SessionUser } from "@/lib/session";
 import {
@@ -292,9 +293,9 @@ export function OnboardingScreen({
 
       <header className="flex shrink-0 flex-col items-center gap-2 pt-8 pb-4 text-center">
         <Logo className="[&_.logo-text]:text-2xl" />
-        <p className="text-sm text-muted-foreground">
+        <h1 className="text-sm text-muted-foreground">
           Your personal teaching workspace, built in a 2-minute chat.
-        </p>
+        </h1>
       </header>
 
       {/* Centered → bottom glide: before the first user message both spacers
@@ -469,21 +470,7 @@ export function OnboardingScreen({
             )}
           </div>
         )}
-        <p className="mt-2 text-center text-xs text-muted-foreground">
-          <Link
-            href="/en/terms/terms"
-            className="underline underline-offset-2 transition-colors hover:text-foreground"
-          >
-            Terms of Service
-          </Link>
-          {" · "}
-          <Link
-            href="/en/terms/privacy"
-            className="underline underline-offset-2 transition-colors hover:text-foreground"
-          >
-            Privacy Policy
-          </Link>
-        </p>
+        <LegalLinks className="mt-2 text-center" />
       </div>
 
       <div

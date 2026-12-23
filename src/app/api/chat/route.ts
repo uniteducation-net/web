@@ -14,7 +14,7 @@ import {
   createProfileStreamFilter,
 } from "@/lib/onboarding";
 import type { OnboardingUIMessage } from "@/app/(app)/workspace/start/_lib/onboarding-chat";
-import { freeModel, friendlyProviderError, isFreeAIAvailable } from "@/lib/llm";
+import { freeModel, ANSWER_TIMEOUT_MS, friendlyProviderError, isFreeAIAvailable } from "@/lib/llm";
 import { readJson } from "@/lib/read-json";
 import { guardRequest } from "@/lib/request-guard";
 import { sanitizeUIMessages } from "@/lib/ui-message-guard";
@@ -96,6 +96,7 @@ export async function POST(req: Request) {
     maxOutputTokens: MAX_OUTPUT_TOKENS,
     messages: await convertToModelMessages(messages),
     abortSignal: req.signal,
+    timeout: { chunkMs: ANSWER_TIMEOUT_MS },
     onStepEnd: ({ usage }) => meter.add(usage.totalTokens),
     onEnd: () => waitUntil(meter.close()),
     onError: () => waitUntil(meter.close()),

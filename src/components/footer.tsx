@@ -59,6 +59,7 @@ interface FooterDict {
   madeWithPre: string;
   madeWithPost: string;
   cookieSettings: string;
+  legalLabel: string;
   newsletter: {
     heading: string;
     emailPlaceholder: string;
@@ -78,6 +79,9 @@ interface FooterProps {
   /** Localized footer labels, composed in the layout from the dictionary. */
   dict: FooterDict;
 }
+/** Always one click away, on every page (§ 5 DDG). */
+const LEGAL_LINKS = ["impressum", "privacy", "terms"];
+
 const Footer = ({ className, lang, dict }: FooterProps) => {
   const prefix = `/${lang}`;
   const privacyTitle =
@@ -131,7 +135,7 @@ const Footer = ({ className, lang, dict }: FooterProps) => {
                 <p>
                   <Link
                     href={`${prefix}/terms/licence`}
-                    className="font-medium hover:text-primary"
+                    className="font-medium hover:text-link"
                   >
                     {dict.copyright}
                   </Link>
@@ -141,12 +145,12 @@ const Footer = ({ className, lang, dict }: FooterProps) => {
             </div>
             {sections.map((section, sectionIdx) => (
               <div key={sectionIdx} className="col-span-2 md:col-span-1">
-                <h3 className="mb-5 font-medium">{section.title}</h3>
+                <h2 className="mb-5 font-medium">{section.title}</h2>
                 <ul className="space-y-4 text-sm text-muted-foreground">
                   {section.links.map((link, linkIdx) => (
                     <li
                       key={linkIdx}
-                      className="font-medium hover:text-primary"
+                      className="font-medium hover:text-link"
                     >
                       <Link href={link.href}>{link.name}</Link>
                     </li>
@@ -155,7 +159,7 @@ const Footer = ({ className, lang, dict }: FooterProps) => {
               </div>
             ))}
             <div className="col-span-4 md:col-span-2">
-              <h3 className="mb-5 font-medium">{dict.newsletter.heading}</h3>
+              <h2 className="mb-5 font-medium">{dict.newsletter.heading}</h2>
               <NewsletterForm
                 emailPlaceholder={dict.newsletter.emailPlaceholder}
                 submitLabel={dict.newsletter.submit}
@@ -167,7 +171,7 @@ const Footer = ({ className, lang, dict }: FooterProps) => {
                 {dict.newsletter.agreePre}
                 <Link
                   href={`${prefix}/terms/privacy`}
-                  className="ml-1 text-primary hover:underline"
+                  className="ml-1 text-link underline"
                 >
                   {privacyTitle}
                 </Link>
@@ -179,9 +183,23 @@ const Footer = ({ className, lang, dict }: FooterProps) => {
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <FeedbackButton />
               <CookieSettingsButton label={dict.cookieSettings} />
+              <nav aria-label={dict.legalLabel}>
+                <ul className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                  {LEGAL_LINKS.map((id) => (
+                    <li key={id}>
+                      <Link
+                        href={`${prefix}/terms/${id}`}
+                        className="hover:text-link"
+                      >
+                        {dict.legal.find((item) => item.id === id)?.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
             </div>
             <p>
-              <Link href={`${prefix}/about#team`} className="hover:text-primary">
+              <Link href={`${prefix}/about#team`} className="hover:text-link">
                 {dict.madeWithPre}{" "}
                 <Heart
                   aria-label="love"

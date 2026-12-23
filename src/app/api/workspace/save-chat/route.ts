@@ -5,6 +5,7 @@
 // The chats/ folder needs no scaffolding — GitHub creates it from the path.
 // Plan: docs/plans/icm-workspace-plan/11-agent-panel.md
 
+import { logError } from "@/lib/log";
 import { NextResponse } from "next/server";
 import { RequestError } from "octokit";
 import type { UIMessage } from "ai";
@@ -76,6 +77,7 @@ export async function POST(req: Request) {
     route: "save-chat",
     rate: "normal",
     login: session.user.login,
+    workspace: session.repo,
   });
   if (refused) return refused;
 
@@ -136,7 +138,7 @@ export async function POST(req: Request) {
         { status: 502 },
       );
     }
-    console.error("save-chat failed:", err);
+    logError("save-chat failed", err);
     return NextResponse.json({ error: "save_failed" }, { status: 500 });
   }
 }

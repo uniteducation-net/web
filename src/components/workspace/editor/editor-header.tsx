@@ -5,6 +5,7 @@
 // discard first). Without `githubUrl` (the demo) the GitHub link is hidden.
 // Plan: docs/plans/icm-workspace-plan/15-markdown-editor.md
 
+import { Fragment } from "react";
 import { ExternalLink, RotateCcw, Sparkles } from "lucide-react";
 import {
   Breadcrumb,
@@ -65,7 +66,7 @@ export function EditorHeader({
           {segments.map((segment, i) => {
             const isLast = i === segments.length - 1;
             return (
-              <span key={i} className="flex items-center gap-1.5">
+              <Fragment key={i}>
                 {i > 0 && <BreadcrumbSeparator />}
                 <BreadcrumbItem>
                   {isLast ? (
@@ -76,7 +77,7 @@ export function EditorHeader({
                     <span className="text-muted-foreground">{segment}</span>
                   )}
                 </BreadcrumbItem>
-              </span>
+              </Fragment>
             );
           })}
         </BreadcrumbList>

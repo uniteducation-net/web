@@ -5,6 +5,7 @@
 // that was just written.
 // Plan: docs/plans/icm-workspace-plan/09-file-tree.md
 
+import { logError } from "@/lib/log";
 import { NextResponse } from "next/server";
 import { RequestError } from "octokit";
 import { getSession } from "@/lib/session";
@@ -49,7 +50,7 @@ export async function GET() {
         { status: 502 },
       );
     }
-    console.error("workspace tree failed:", err);
+    logError("workspace tree failed", err);
     return NextResponse.json({ error: "tree_failed" }, { status: 500 });
   }
 }

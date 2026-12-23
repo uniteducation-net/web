@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { Logo } from "@/components/logo";
@@ -72,8 +72,6 @@ interface HeaderDict {
   updates: string;
   donate: string;
   menuLabel: string;
-  existingCustomer: string;
-  login: string;
   startNow: string;
 }
 
@@ -107,6 +105,17 @@ const Header = ({
   getInvolvedHref,
 }: HeaderProps) => {
   const [open, setOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      menuButton.current?.focus();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
   const dataAbout: DropdownItem[] = LINKS_ABOUT.map((link, i) => ({
     ...link,
     href: `${aboutHref}${link.href}`,
@@ -122,7 +131,7 @@ const Header = ({
     }),
   );
   return (
-    <section className={cn("inset-x-0 top-0 z-20 bg-background", className)}>
+    <header className={cn("inset-x-0 top-0 z-20 bg-background", className)}>
       <div className="container mx-auto">
         <div className="flex w-full items-center justify-between gap-12 py-4">
           <Logo animateIntro className="[&_.logo-text]:text-2xl" />
@@ -184,12 +193,16 @@ const Header = ({
                   </div>
                 </NavigationMenuContent>
               </NavigationMenuItem>
-              <Button variant="ghost" className="h-12 px-4 text-lg" asChild>
-                <Link href="/resources">{dict.resources}</Link>
-              </Button>
-              <Button variant="ghost" className="h-12 px-4 text-lg" asChild>
-                <Link href={updatesHref}>{dict.updates}</Link>
-              </Button>
+              <NavigationMenuItem>
+                <Button variant="ghost" className="h-12 px-4 text-lg" asChild>
+                  <Link href="/resources">{dict.resources}</Link>
+                </Button>
+              </NavigationMenuItem>
+              <NavigationMenuItem>
+                <Button variant="ghost" className="h-12 px-4 text-lg" asChild>
+                  <Link href={updatesHref}>{dict.updates}</Link>
+                </Button>
+              </NavigationMenuItem>
             </NavigationMenuList>
           </NavigationMenu>
           <div className="hidden items-center gap-4 lg:flex">
@@ -202,14 +215,11 @@ const Header = ({
             <Button
               variant="outline"
               size="icon"
+              ref={menuButton}
               aria-label={dict.menuLabel}
-              onClick={() => {
-                if (open) {
-                  setOpen(false);
-                } else {
-                  setOpen(true);
-                }
-              }}
+              aria-expanded={open}
+              aria-controls="mobile-menu"
+              onClick={() => setOpen(!open)}
             >
               {!open && <Menu className="size-4" />}
               {open && <X className="size-4" />}
@@ -219,7 +229,14 @@ const Header = ({
 
         {/* Mobile Menu — full-bleed borders; inner content matches page container */}
         {open && (
-          <div className="fixed inset-x-0 top-[72px] bottom-0 z-50 flex flex-col overflow-x-hidden overflow-y-auto border-t border-dashed border-border bg-background lg:hidden">
+          <nav
+            id="mobile-menu"
+            aria-label={dict.menuLabel}
+            // Any link closes the menu, also one to a place on this page.
+            onClick={(event) => {
+              if ((event.target as Element).closest("a")) setOpen(false);
+            }}
+            className="fixed inset-x-0 top-[72px] bottom-0 z-50 flex flex-col overflow-x-hidden overflow-y-auto border-t border-dashed border-border bg-background lg:hidden">
             <Accordion type="single" collapsible className="w-full">
               <AccordionItem
                 value="platform"
@@ -322,26 +339,20 @@ const Header = ({
                 "mt-auto flex flex-col gap-4 py-12",
               )}
             >
-              <span className="text-center">
-                {dict.existingCustomer}{" "}
-                <a
-                  href="#"
-                  className="font-semibold text-foreground underline-offset-4 hover:underline"
-                >
-                  {dict.login}
-                </a>
-              </span>
-              <Button className="relative" size="lg">
-                {dict.startNow}
+              <Button size="lg" variant="outline" asChild>
+                <Link href="/workspace">{dict.startNow}</Link>
+              </Button>
+              <Button size="lg" asChild>
+                <Link href={`${getInvolvedHref}/donate`}>{dict.donate}</Link>
               </Button>
               <div className="flex justify-center">
                 <LanguageSwitcher languageLabel={languageLabel} />
               </div>
             </div>
-          </div>
+          </nav>
         )}
       </div>
-    </section>
+    </header>
   );
 };
 

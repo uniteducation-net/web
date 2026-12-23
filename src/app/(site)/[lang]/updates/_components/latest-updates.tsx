@@ -32,7 +32,7 @@ const LatestUpdates = ({
   className,
 }: LatestUpdatesProps) => {
   return (
-    <section className={cn("py-16", className)}>
+    <section id="latest" className={cn("scroll-mt-8 py-16", className)}>
       <div className="container mx-auto">
         <div className="mb-12 max-w-2xl md:mb-16">
           <h2 className="mb-4 text-4xl font-medium tracking-tight md:text-5xl">

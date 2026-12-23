@@ -1,10 +1,12 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { ArrowUp, Check, Link2 } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { siteUrl } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 /** lucide-react no longer ships brand icons — these are the simple-icons
@@ -75,13 +77,8 @@ const ArticleSidebar = ({
   const [toc, setToc] = useState<TocItem[]>([]);
   const [activeSection, setActiveSection] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  // window.location is only available on the client — share hrefs render as
-  // "#" during SSR (getServerSnapshot) and become real on hydration.
-  const pageUrl = useSyncExternalStore(
-    () => () => {},
-    () => window.location.href,
-    () => "",
-  );
+  // Always the public address, whatever host the page is read on.
+  const pageUrl = `${siteUrl}${usePathname()}`;
 
   useEffect(() => {
     const container = document.getElementById(contentId);
@@ -166,8 +163,8 @@ const ArticleSidebar = ({
                     className={cn(
                       "block py-1 transition-colors duration-200",
                       activeSection === item.id
-                        ? "text-primary"
-                        : "text-muted-foreground hover:text-primary",
+                        ? "text-link"
+                        : "text-muted-foreground hover:text-link",
                     )}
                   >
                     {item.text}
@@ -185,7 +182,7 @@ const ArticleSidebar = ({
           {shareLinks.map((link) => (
             <li key={link.label}>
               <a
-                href={pageUrl ? link.href() : "#"}
+                href={link.href()}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={link.label}

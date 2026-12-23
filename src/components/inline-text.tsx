@@ -5,7 +5,7 @@ import type { Locale } from "@/i18n-config";
 
 const LINK_PATTERN = /\[([^\]]+)\]\(([^)]+)\)/g;
 
-const linkClassName = "underline underline-offset-4 hover:text-primary";
+const linkClassName = "underline underline-offset-4 hover:text-link";
 
 /**
  * Renders `[label](href)` markdown links inside dictionary text.

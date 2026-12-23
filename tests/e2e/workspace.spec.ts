@@ -1,4 +1,5 @@
 import {
+  checkAccessibility,
   createWorkspace,
   expect,
   github,
@@ -107,10 +108,21 @@ test("saving keeps the header of a step file and refuses a stale copy", async ({
   await editor.click();
   await page.keyboard.press("Control+End");
   await page.keyboard.type("Plan");
+  // What is typed while the save is on its way isn't saved yet.
+  await page.route("**/api/workspace/file", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.fallback();
+  });
   await page.keyboard.press("Control+s");
+  await page.keyboard.type(" B");
   await expect
     .poll(() => github.readFile(login, "02-lesson.md"))
     .toContain("Plan");
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  await page.keyboard.press("Control+s");
+  await expect
+    .poll(() => github.readFile(login, "02-lesson.md"))
+    .toContain("Plan B");
   expect(await github.readFile(login, "02-lesson.md")).toMatch(
     /^---\ncategory: 1\.3\nresource: a\.md\n---\n\n# Lesson\n+Plan/,
   );
@@ -206,4 +218,46 @@ test("signing in goes wrong in plain words", async ({ page }) => {
 
   await page.goto("/api/auth/github/callback?code=x&state=y");
   await expect(page.getByText("This sign-in took too long.")).toBeVisible();
+});
+
+test("the workspace and its settings are accessible", async ({ page }) => {
+  await createWorkspace(page, newLogin());
+  await checkAccessibility(page);
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("radio", { name: /my own API key/ }).click();
+  await expect(page.getByLabel("API key", { exact: true })).toBeVisible();
+  await checkAccessibility(page);
+});
+
+test("the assistant can't replace a version it hasn't read", async ({
+  page,
+}) => {
+  const login = newLogin();
+  await createWorkspace(page, login);
+  await github.putFile(login, "plan.md", "The teacher's plan");
+  const input = page.getByPlaceholder("Ask about your workspace…");
+  await input.fill(
+    `call writeFile ${JSON.stringify({ path: "plan.md", content: "Mine", message: "x" })}`,
+  );
+  await input.press("Enter");
+  await expect(page.getByText(/Couldn't finish: Writing/)).toBeVisible();
+  expect(await github.readFile(login, "plan.md")).toBe("The teacher's plan");
+});
+
+test("a tab that shows another workspace can't write", async ({ page }) => {
+  const login = newLogin();
+  await createWorkspace(page, login);
+  const result = await page.evaluate(async () => {
+    const response = await fetch("/api/workspace/file", {
+      method: "PUT",
+      headers: { "X-Workspace": "someone/else" },
+      body: JSON.stringify({ path: "new.md", content: "x" }),
+    });
+    return [
+      response.status,
+      ((await response.json()) as { error: string }).error,
+    ];
+  });
+  expect(result).toEqual([409, "workspace_changed"]);
+  expect(await github.readFile(login, "new.md")).toBeNull();
 });

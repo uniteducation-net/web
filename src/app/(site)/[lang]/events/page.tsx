@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 
 import { EventCard } from "@/components/content/event-card";
 import { hasLocale } from "@/i18n-config";
-import { getAllContent, type EventFrontmatter } from "@/lib/content";
+import { getAllContent } from "@/lib/content";
+import { isUpcoming } from "@/lib/events";
 import { localeAlternates } from "@/lib/site";
 import { getDictionary } from "../dictionaries";
 
@@ -30,14 +32,12 @@ export default async function EventsPage({
     getAllContent("events", lang),
   ]);
 
-  const now = new Date();
-  const isUpcoming = (event: { frontmatter: EventFrontmatter }) =>
-    new Date(event.frontmatter.endDate ?? event.frontmatter.startDate) >= now;
+  await connection(); // "upcoming" is decided per visit, not when building
   const upcoming = events
-    .filter(isUpcoming)
+    .filter((event) => isUpcoming(event.frontmatter))
     .sort((a, b) => a.frontmatter.startDate.localeCompare(b.frontmatter.startDate));
   const past = events
-    .filter((event) => !isUpcoming(event))
+    .filter((event) => !isUpcoming(event.frontmatter))
     .sort((a, b) => b.frontmatter.startDate.localeCompare(a.frontmatter.startDate));
 
   return (
@@ -48,6 +48,9 @@ export default async function EventsPage({
       <h2 className="mt-12 font-heading text-xl font-semibold">
         {dict.events.upcoming}
       </h2>
+      {upcoming.length === 0 && (
+        <p className="mt-4 text-muted-foreground">{dict.events.none}</p>
+      )}
       <div className="flex flex-col">
         {upcoming.map((entry) => (
           <EventCard

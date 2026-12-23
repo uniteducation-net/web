@@ -30,6 +30,7 @@ export default async function VolunteerJoinPage({
 
   return (
     <div className="flex flex-1 flex-col">
+      <h1 className="sr-only">{dict.volunteerPage.join.metaTitle}</h1>
       <BreadcrumbNav
         homeLabel={dict.common.home}
         homeHref={`/${lang}`}

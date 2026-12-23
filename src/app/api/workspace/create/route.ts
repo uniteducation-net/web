@@ -9,6 +9,7 @@
 // template workspace replaces the corresponding seed stages verbatim —
 // WYSIWYG conversion, nothing the teacher saw locally is regenerated.
 
+import { logError } from "@/lib/log";
 import { NextResponse } from "next/server";
 import { RequestError } from "octokit";
 import { getSession } from "@/lib/session";
@@ -373,7 +374,7 @@ export async function POST(req: Request) {
         { status: 502 },
       );
     }
-    console.error("workspace create failed:", err);
+    logError("workspace create failed", err);
     return NextResponse.json(
       { error: "workspace_create_failed" },
       { status: 500 },

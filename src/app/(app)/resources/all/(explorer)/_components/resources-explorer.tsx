@@ -161,6 +161,7 @@ export function ResourcesExplorer({ state, className }: ResourcesExplorerProps) 
           className,
         )}
       >
+        <h1 className="sr-only">All resources</h1>
         {/* Graph fills the viewport */}
         <GraphStage
           state={state}

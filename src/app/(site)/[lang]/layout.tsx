@@ -4,6 +4,7 @@ import { ConsentAnalytics } from "@/components/consent-analytics";
 import { CookieBanner } from "@/components/cookie-banner";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
+import { SkipLink } from "@/components/skip-link";
 import { hasLocale, i18n } from "@/i18n-config";
 import { fontVariables } from "@/lib/fonts";
 import { shareImage } from "@/lib/media";
@@ -78,6 +79,7 @@ export default async function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
         />
+        <SkipLink label={dict.common.skipToContent} />
         <Header
           dict={dict.header}
           languageLabel={dict.common.language}
@@ -85,7 +87,7 @@ export default async function RootLayout({
           updatesHref={`/${lang}/updates`}
           getInvolvedHref={`/${lang}/get-involved`}
         />
-        <main className="flex-1">{children}</main>
+        <main id="content" tabIndex={-1} className="flex-1 outline-none">{children}</main>
         <Footer
           lang={lang}
           dict={{

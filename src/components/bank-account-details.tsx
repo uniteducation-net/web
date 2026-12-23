@@ -58,17 +58,19 @@ const BankAccountDetails = ({
         {fields.map((field) => (
           <div
             key={field.label}
-            className="flex items-center justify-between gap-4 border-b border-border py-4 last:border-0 last:pb-0"
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-border py-4 last:border-0 last:pb-0"
           >
-            <div className="min-w-0">
-              <dt className="text-sm text-muted-foreground">{field.label}</dt>
-              <dd className="mt-1 font-mono wrap-break-word">{field.value}</dd>
-            </div>
-            <CopyValueButton
-              value={field.copyValue ?? field.value}
-              copyLabel={`${copyLabel}: ${field.label}`}
-              copiedLabel={copiedLabel}
-            />
+            <dt className="text-sm text-muted-foreground">{field.label}</dt>
+            <dd className="col-start-1 mt-1 font-mono wrap-break-word">
+              {field.value}
+            </dd>
+            <dd className="col-start-2 row-span-2 row-start-1">
+              <CopyValueButton
+                value={field.copyValue ?? field.value}
+                copyLabel={`${copyLabel}: ${field.label}`}
+                copiedLabel={copiedLabel}
+              />
+            </dd>
           </div>
         ))}
       </dl>

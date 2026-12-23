@@ -90,7 +90,7 @@ export function GitHubConnectButton({
           href={href}
           onClick={handleClick}
           aria-busy={pending}
-          className="font-medium text-primary underline underline-offset-2"
+          className="font-medium text-link underline underline-offset-2"
         >
           {pending ? "Waiting for GitHub…" : children}
         </a>

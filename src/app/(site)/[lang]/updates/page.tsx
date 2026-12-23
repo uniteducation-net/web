@@ -53,6 +53,7 @@ export default async function UpdatesPage({
 
   return (
     <>
+      <h1 className="sr-only">{dict.updates.heading}</h1>
       <Highlights
         heading={dict.updates.highlightsHeading}
         items={highlighted}

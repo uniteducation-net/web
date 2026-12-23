@@ -5,7 +5,8 @@
     "externalContentGate": {
       "text": "Dieses Formular wird von Tally bereitgestellt. Beim Laden werden Daten (z. B. Ihre IP-Adresse) an den Drittanbieter übertragen.",
       "button": "Formular laden"
-    }
+    },
+    "skipToContent": "Zum Inhalt springen"
   },
   "header": {
     "about": {
@@ -70,12 +71,10 @@
     "updates": "Aktuelles",
     "donate": "Spenden",
     "menuLabel": "Hauptmenü",
-    "existingCustomer": "Bereits Kunde?",
-    "login": "Anmelden",
     "startNow": "Jetzt starten"
   },
   "footer": {
-    "copyright": "© UnitEd. Alle Rechte vorbehalten.",
+    "copyright": "© UnitEd. Einige Rechte vorbehalten.",
     "licenceNote": "Open Source — kopieren & teilen mit Namensnennung. Nur nicht-kommerzielle Nutzung.",
     "madeWithPre": "Gemacht mit",
     "madeWithPost": "auf der ganzen Welt.",
@@ -89,7 +88,8 @@
       "unavailable": "Die Newsletter-Anmeldung ist noch nicht freigeschaltet. Bitte schauen Sie bald wieder vorbei.",
       "agreePre": "Mit dem Absenden stimmen Sie unserer",
       "agreePost": " zu."
-    }
+    },
+    "legalLabel": "Rechtliches"
   },
   "cookieBanner": {
     "title": "Cookie-Einstellungen",
@@ -105,7 +105,7 @@
       {
         "id": "analytics",
         "label": "Analyse",
-        "description": "Anonyme Nutzungsstatistik über Vercel Analytics (ohne Cookies)."
+        "description": "Anonyme Nutzungsstatistik über Cloudflare Web Analytics (ohne Cookies)."
       },
       {
         "id": "external",
@@ -129,32 +129,32 @@
       {
         "id": "impressum",
         "title": "Impressum",
-        "description": "Wer wir sind und wie Sie uns erreichen.",
-        "lastUpdated": "21.10.2026"
+        "description": "Wer wir sind und wie Sie uns erreichen."
       },
       {
         "id": "privacy",
         "title": "Datenschutzerklärung",
-        "description": "Wie wir Ihre Daten erheben, verwenden und schützen.",
-        "lastUpdated": "27.09.2026"
+        "description": "Wie wir Ihre Daten erheben, verwenden und schützen."
       },
       {
         "id": "terms",
         "title": "Nutzungsbedingungen (AGB)",
-        "description": "Die Regeln für die Nutzung unserer Plattform und Dienste.",
-        "lastUpdated": "10.09.2026"
+        "description": "Die Regeln für die Nutzung unserer Plattform und Dienste."
       },
       {
         "id": "copyright",
         "title": "Urheberrecht & Lizenzen",
-        "description": "Urheberrecht an Inhalten und offene Lizenzbedingungen.",
-        "lastUpdated": "10.09.2026"
+        "description": "Urheberrecht an Inhalten und offene Lizenzbedingungen."
+      },
+      {
+        "id": "licence",
+        "title": "Lizenz",
+        "description": "Wie Sie die Open-Source-Arbeit von UnitEd nutzen und teilen dürfen."
       },
       {
         "id": "community",
         "title": "Community-Richtlinien",
-        "description": "Wie wir unsere Community sicher und respektvoll halten.",
-        "lastUpdated": "10.09.2026"
+        "description": "Wie wir unsere Community sicher und respektvoll halten."
       }
     ]
   },
@@ -165,7 +165,7 @@
     "readMore": "Weiterlesen",
     "highlightsHeading": "Highlights",
     "latestHeading": "Neueste Beiträge",
-    "latestDescription": "Neuigkeiten, Rückblicke und Notizen vom UNITED-Team.",
+    "latestDescription": "Neuigkeiten, Rückblicke und Notizen vom UnitEd-Team.",
     "newsletter": {
       "label": "Newsletter",
       "heading": "Bleiben Sie auf dem Laufenden",
@@ -195,6 +195,39 @@
     "playLabel": "Video abspielen",
     "videoTitle": "YouTube-Videoplayer"
   },
+  "unQuote": {
+    "quote": "Neue Daten für den Weltbericht über Lehrkräfte zeigen: Bis 2030 werden 44 Millionen zusätzliche Lehrkräfte benötigt, um allen Kindern eine Grund- und Sekundarschulbildung zu ermöglichen.",
+    "source": "UNESCO, 2024 (eigene Übersetzung)"
+  },
+  "howItWorks": {
+    "heading": "So funktioniert es",
+    "steps": [
+      {
+        "title": "Wir lernen von Lehrkräften",
+        "excerpt": "Wir sprechen mit Lehrkräften weltweit, um zu verstehen, was sie für ihre Arbeit brauchen.",
+        "description": "Wir sprechen persönlich mit Lehrkräften aus der ganzen Welt und lassen uns erzählen, was sie brauchen, um ihre Arbeit gut zu machen.",
+        "imageAlt": "Illustration einer unterrichtenden Lehrkraft"
+      },
+      {
+        "title": "Wir sammeln Materialien und forschen",
+        "excerpt": "Rückmeldungen von Lehrkräften, eigene Recherche und die Arbeit mit Fachleuten prägen alles, was wir aufbauen.",
+        "description": "Auf Grundlage der Rückmeldungen von Lehrkräften, unserer eigenen Recherche und der Zusammenarbeit mit Fachleuten entwickeln wir individuelle Kurse und empfehlen passende Inhalte und Ressourcen.",
+        "imageAlt": "Illustration eines zusammenarbeitenden Teams"
+      },
+      {
+        "title": "Wir setzen neueste Technik ein",
+        "excerpt": "Wir bringen Wissen, Ressourcen und Werkzeuge zu Lehrkräften überall.",
+        "description": "Mit neuester Technik bringen wir Lehrkräften auf der ganzen Welt das Wissen, die Ressourcen und die Werkzeuge, die sie brauchen.",
+        "imageAlt": "Illustration einer weltweiten Verbreitung von Technik"
+      },
+      {
+        "title": "Für alle zugänglich, für immer kostenlos",
+        "excerpt": "Jede Lehrkraft erhält kostenlos vollen Zugang zu diesen Ressourcen.",
+        "description": "Neue und erfahrene Lehrkräfte erhalten kostenlos Zugang zu allen diesen Ressourcen — für immer.",
+        "imageAlt": "Illustration von Menschen, die sich gegenseitig unterstützen"
+      }
+    ]
+  },
   "aboutHero": {
     "metaTitle": "Über uns",
     "metaDescription": "Was UnitEd aufbaut und warum es wichtig ist: kostenlose Fortbildungsmaterialien für alle Lehrkräfte, wo immer sie unterrichten.",
@@ -202,7 +235,52 @@
     "subtitle": "Helfen Sie uns, den weltweiten Mangel an qualifizierten Lehrkräften zu bekämpfen und die vorhandenen mit neuester Technik zu stärken.",
     "seeTheProject": "Zum Projekt"
   },
+  "aboutMission": {
+    "label": "Unsere Mission",
+    "heading": "Die Fähigkeiten für guten Unterricht",
+    "items": [
+      {
+        "title": "Unsere Mission",
+        "description": "Wir bauen eine kostenlose Online-Plattform für angehende Lehrkräfte, die ohne formale pädagogische Ausbildung unterrichten."
+      },
+      {
+        "title": "Mehr als Fachwissen",
+        "description": "Für guten Unterricht brauchen Lehrkräfte mehr als Fachwissen. Unsere Plattform hilft ihnen, die wesentlichen Fähigkeiten für guten Unterricht zu entwickeln — unabhängig von Altersgruppe, Schulform und Fach."
+      },
+      {
+        "title": "7 Themenbereiche",
+        "description": "Grundlagen von Lehren und Lernen, Lehrerpräsenz & Kommunikation, Klassenraummanagement, Inklusive und gerechte Bildung, Kontextsensitives Unterrichten, Ethik & Safeguarding sowie Entwicklung & Wohlbefinden von Lehrkräften."
+      },
+      {
+        "title": "Ihr persönlicher Weg",
+        "description": "Auf der Plattform hilft Ihnen KI herauszufinden, welche Fähigkeiten für Ihre Situation am wichtigsten sind, und daraus Ihren eigenen Lernpfad zu erstellen — in Ihrem Tempo und nach Ihren Vorlieben."
+      }
+    ]
+  },
+  "aboutValues": {
+    "label": "Werte",
+    "heading": "Unsere Werte",
+    "description": "Diese Werte stehen im Mittelpunkt der Arbeit von UnitEd:",
+    "items": [
+      {
+        "title": "Gerechtigkeit & gleicher Zugang",
+        "description": "Wo ein Kind geboren wird, darf niemals über die Qualität seiner Bildung entscheiden. Deshalb halten wir das nötige Unterrichtswissen kostenlos und offen für alle Lehrkräfte, überall."
+      },
+      {
+        "title": "Empowerment",
+        "description": "Wir unterstützen angehende Lehrkräfte dabei, Selbstvertrauen zu gewinnen und ihre Unterrichtsfähigkeiten auszubauen — in ihrem eigenen Tempo und mit individuellen Lernpfaden."
+      },
+      {
+        "title": "Gemeinsam gestalten",
+        "description": "Wir entwickeln mit Lehrkräften auf der ganzen Welt, nicht nur für sie. So prägen lokale Stimmen und die Wirklichkeit im Klassenzimmer das Lernangebot."
+      }
+    ]
+  },
   "aboutMilestones": {
+    "previous": "Vorheriger Meilenstein",
+    "next": "Nächster Meilenstein",
+    "pause": "Automatischen Wechsel anhalten",
+    "play": "Automatischen Wechsel starten",
     "title": "Unsere Geschichte"
   },
   "aboutTeam": {
@@ -466,7 +544,8 @@
     "upcoming": "Bevorstehend",
     "past": "Vergangen",
     "details": "Details",
-    "register": "Anmelden"
+    "register": "Anmelden",
+    "none": "Zurzeit sind keine Veranstaltungen geplant."
   },
   "getInvolvedPage": {
     "metaTitle": "Mitmachen",

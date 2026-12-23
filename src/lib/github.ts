@@ -12,6 +12,7 @@
 
 // Server-only module — never import from client components.
 
+import { describeError } from "./log";
 import { createPrivateKey } from "node:crypto";
 import { App, Octokit, RequestError } from "octokit";
 import {
@@ -141,8 +142,8 @@ function isRequestError(
 export async function getUserOctokit(_session: Session): Promise<Octokit> {
   const token = await getValidUserToken();
   if (!token) {
-    // Refresh token expired or revoked — treat as logged out.
-    throw new Error("GitHub session expired — the user must re-authenticate.");
+    // Expired, revoked or already used: connecting again fixes it.
+    throw new GitHubReauthorizationError();
   }
   return new Octokit({ auth: token, ...clientDefaults });
 }
@@ -290,7 +291,7 @@ async function createWorkspaceRepoFromTemplate(
   } catch (err) {
     console.warn(
       "[createWorkspaceRepo] installation client unavailable, falling back to user-token create:",
-      err,
+      describeError(err),
     );
     return null;
   }
@@ -612,10 +613,12 @@ export async function readFile(
   owner: string,
   repo: string,
   path: string,
+  /** Commit to read from; the newest one by default. */
+  ref?: string,
 ): Promise<{ content: string; sha: string }> {
   const octokit = await getInstallationOctokit(installationId);
   const { data } = await withGitHubGuard(() =>
-    octokit.rest.repos.getContent({ owner, repo, path }),
+    octokit.rest.repos.getContent({ owner, repo, path, ref }),
   );
   if (Array.isArray(data) || data.type !== "file") {
     throw new Error(`Not a file: ${path}`);
@@ -664,23 +667,28 @@ export async function writeFile(
   return { sha: data.content?.sha ?? "" };
 }
 
+interface CommitFile {
+  path: string;
+  content: string;
+}
+
 /**
  * Write many files in ONE commit (used by provisioning, 07 — the whole
  * seed lands as a single commit instead of N noisy ones).
  * Git Data API: blobs → tree (based on HEAD) → commit → update ref.
  * Requires an existing HEAD: repos from createWorkspaceRepo have one via
  * `auto_init`; the create route handles the empty-repo edge with writeFile.
+ * Files that build on what is there now are given as a function of the commit
+ * they were read from: a change in between makes the commit fail instead of
+ * being overwritten.
  */
 export async function commitMany(
   installationId: number,
   owner: string,
   repo: string,
-  files: { path: string; content: string }[],
+  content: CommitFile[] | ((head: string) => Promise<CommitFile[]>),
   message: string,
 ): Promise<{ sha: string }> {
-  if (files.length === 0) {
-    throw new Error("commitMany requires at least one file.");
-  }
   const octokit = await getInstallationOctokit(installationId);
 
   const { data: repoData } = await withGitHubGuard(() =>
@@ -692,6 +700,10 @@ export async function commitMany(
     octokit.rest.git.getRef({ owner, repo, ref: `heads/${branch}` }),
   );
   const headSha = ref.object.sha;
+  const files = typeof content === "function" ? await content(headSha) : content;
+  if (files.length === 0) {
+    throw new Error("commitMany requires at least one file.");
+  }
 
   const { data: headCommit } = await withGitHubGuard(() =>
     octokit.rest.git.getCommit({ owner, repo, commit_sha: headSha }),
@@ -764,6 +776,8 @@ export async function checkInstallationCoverage(
     await getTree(installationId, owner, repo);
     return { covered: true };
   } catch (err) {
+    // An empty repo has no tree yet, but the App may see it.
+    if (isRequestError(err, 409)) return { covered: true };
     if (isRequestError(err, 404, 403)) {
       const slug = requireEnv("GITHUB_APP_SLUG");
       return {

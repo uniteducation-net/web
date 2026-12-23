@@ -14,7 +14,7 @@ const CookieSettingsButton = ({ label }: { label: string }) => {
     <button
       type="button"
       onClick={requestConsentSettings}
-      className="inline-flex cursor-pointer items-center gap-2 hover:text-primary"
+      className="inline-flex cursor-pointer items-center gap-2 hover:text-link"
     >
       <Cookie className="size-4" />
       {label}

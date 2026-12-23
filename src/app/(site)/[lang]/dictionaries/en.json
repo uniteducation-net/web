@@ -5,7 +5,8 @@
     "externalContentGate": {
       "text": "This form is provided by Tally. Loading it shares data (e.g. your IP address) with the third-party provider.",
       "button": "Load form"
-    }
+    },
+    "skipToContent": "Skip to content"
   },
   "header": {
     "about": {
@@ -70,12 +71,10 @@
     "updates": "Updates",
     "donate": "Donate",
     "menuLabel": "Main Menu",
-    "existingCustomer": "Existing Customer?",
-    "login": "Login",
     "startNow": "Start now"
   },
   "footer": {
-    "copyright": "© UnitEd. All rights reserved.",
+    "copyright": "© UnitEd. Some rights reserved.",
     "licenceNote": "Open source — copy & share with credit. Non-commercial use only.",
     "madeWithPre": "Made with",
     "madeWithPost": "globally.",
@@ -89,7 +88,8 @@
       "unavailable": "Newsletter sign-up isn't open yet. Please come back soon.",
       "agreePre": "By submitting, you agree to our",
       "agreePost": ""
-    }
+    },
+    "legalLabel": "Legal"
   },
   "cookieBanner": {
     "title": "Cookie settings",
@@ -105,7 +105,7 @@
       {
         "id": "analytics",
         "label": "Analytics",
-        "description": "Anonymous usage statistics via Vercel Analytics (no cookies)."
+        "description": "Anonymous usage statistics via Cloudflare Web Analytics (no cookies)."
       },
       {
         "id": "external",
@@ -129,32 +129,32 @@
       {
         "id": "impressum",
         "title": "Impressum (Legal Notice)",
-        "description": "Who we are and how to reach us.",
-        "lastUpdated": "21.10.2026"
+        "description": "Who we are and how to reach us."
       },
       {
         "id": "privacy",
         "title": "Privacy Policy",
-        "description": "How we collect, use, and protect your data.",
-        "lastUpdated": "27.09.2026"
+        "description": "How we collect, use, and protect your data."
       },
       {
         "id": "terms",
         "title": "Terms of Service",
-        "description": "The rules for using our platform and services.",
-        "lastUpdated": "10.09.2026"
+        "description": "The rules for using our platform and services."
       },
       {
         "id": "copyright",
         "title": "Copyright & Open Licensing",
-        "description": "Content ownership and open licensing terms.",
-        "lastUpdated": "10.09.2026"
+        "description": "Content ownership and open licensing terms."
+      },
+      {
+        "id": "licence",
+        "title": "Licence",
+        "description": "How you may use and share UnitEd's open-source work."
       },
       {
         "id": "community",
         "title": "Community Guidelines",
-        "description": "How we keep our community safe and respectful.",
-        "lastUpdated": "10.09.2026"
+        "description": "How we keep our community safe and respectful."
       }
     ]
   },
@@ -165,7 +165,7 @@
     "readMore": "Read more",
     "highlightsHeading": "Highlights",
     "latestHeading": "Latest updates",
-    "latestDescription": "News, recaps, and notes from the UNITED team.",
+    "latestDescription": "News, recaps, and notes from the UnitEd team.",
     "newsletter": {
       "label": "Newsletter",
       "heading": "Stay in the loop",
@@ -195,6 +195,39 @@
     "playLabel": "Play video",
     "videoTitle": "YouTube video player"
   },
+  "unQuote": {
+    "quote": "New data collected for the Global Report on Teachers indicates that 44 million additional teachers are needed to achieve universal primary and secondary education by 2030.",
+    "source": "UNESCO, 2024"
+  },
+  "howItWorks": {
+    "heading": "How It Works",
+    "steps": [
+      {
+        "title": "We Learn from Teachers",
+        "excerpt": "We talk to teachers worldwide to understand what they need to do their jobs.",
+        "description": "We personally talk to teachers from all over the world to hear their insights on what they need to do their jobs well.",
+        "imageAlt": "Illustration of an educator teaching"
+      },
+      {
+        "title": "We Gather Resources & Research",
+        "excerpt": "Teachers' input, our research, and expert collaboration shape everything we build.",
+        "description": "Based on input from teachers, our own research, and work with professionals, we build personalized courses and suggest tailored content and resources.",
+        "imageAlt": "Illustration of a team collaborating"
+      },
+      {
+        "title": "We Put the Latest Technology to Work",
+        "excerpt": "We deliver knowledge, resources, and tools to teachers everywhere.",
+        "description": "We deliver the knowledge, resources, tools, and technology teachers need around the globe using the latest technologies.",
+        "imageAlt": "Illustration of a global technology deployment"
+      },
+      {
+        "title": "Accessible to All, Free Forever",
+        "excerpt": "Every teacher gets full access to these resources for free.",
+        "description": "New and existing teachers get access to all of these resources for free — forever.",
+        "imageAlt": "Illustration of people supporting each other"
+      }
+    ]
+  },
   "aboutHero": {
     "metaTitle": "About",
     "metaDescription": "What UnitEd is building and why it matters: free training resources for every educator, wherever they teach.",
@@ -202,8 +235,53 @@
     "subtitle": "Help us combat the global lack of qualified teachers and empower the current ones with the latest tech.",
     "seeTheProject": "See the Project"
   },
+  "aboutMission": {
+    "label": "Our Mission",
+    "heading": "Building the skills to teach",
+    "items": [
+      {
+        "title": "Our Mission",
+        "description": "We build a free online platform for emerging educators who teach in classrooms without a formal teaching background or training."
+      },
+      {
+        "title": "More Than Subject Matter",
+        "description": "To deliver quality classes for students, teachers need to be trained in more than just the subject matter. Our platform helps them develop the essential skills to teach well, no matter the age group, school form, or subject."
+      },
+      {
+        "title": "7 Content Areas",
+        "description": "Teaching & Learning Fundamentals, Teacher Presence & Communication, Classroom Management, Inclusive Training, Context-Responsive Teaching, Ethics & Safeguarding, and Teacher Growth & Wellbeing."
+      },
+      {
+        "title": "Your Personal Path",
+        "description": "On the platform, AI helps you analyze which skills are most relevant for your use case and build your own personalized learning path — to follow at your own speed and liking."
+      }
+    ]
+  },
+  "aboutValues": {
+    "label": "Values",
+    "heading": "Our values",
+    "description": "These values are at the core of UnitEd’s work:",
+    "items": [
+      {
+        "title": "Equity & Equal Access",
+        "description": "Where a child is born should never decide the quality of their education — so we keep the teaching knowledge that makes it possible free and open to every educator, everywhere."
+      },
+      {
+        "title": "Empowerment",
+        "description": "We support emerging educators in building confidence and strengthening their teaching skills, at their own pace, through personalized learning paths."
+      },
+      {
+        "title": "Co-creation",
+        "description": "We build with teachers around the world, not just for them, so local voices and classroom realities shape the learning experience."
+      }
+    ]
+  },
   "aboutMilestones": {
-    "title": "Discover Our Story"
+    "title": "Discover Our Story",
+    "previous": "Previous milestone",
+    "next": "Next milestone",
+    "pause": "Stop automatic changes",
+    "play": "Start automatic changes"
   },
   "aboutTeam": {
     "heading": "The Team Behind UnitEd",
@@ -466,7 +544,8 @@
     "upcoming": "Upcoming",
     "past": "Past",
     "details": "Details",
-    "register": "Register"
+    "register": "Register",
+    "none": "No events are planned at the moment."
   },
   "getInvolvedPage": {
     "metaTitle": "Get Involved",

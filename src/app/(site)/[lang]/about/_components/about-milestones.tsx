@@ -1,9 +1,8 @@
 "use client";
 
-import Autoplay from "embla-carousel-autoplay";
-import { ArrowRight, ChevronLeft, ChevronRight, Circle } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Circle, Pause, Play } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 import { IllustrationImage } from "@/components/illustration-image";
 import { Button } from "@/components/ui/button";
@@ -35,19 +34,43 @@ export interface MilestoneItem {
 
 interface AboutMilestonesProps {
   lang: Locale;
-  title: string;
+  dict: {
+    title: string;
+    previous: string;
+    next: string;
+    pause: string;
+    play: string;
+  };
   milestones: MilestoneItem[];
   className?: string;
 }
 
+const LESS_MOTION = "(prefers-reduced-motion: reduce)";
+const subscribeToMotion = (onChange: () => void) => {
+  const query = window.matchMedia(LESS_MOTION);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+};
+
 const AboutMilestones = ({
   lang,
-  title,
+  dict,
   milestones,
   className,
 }: AboutMilestonesProps) => {
   const [api, setApi] = useState<CarouselApi | null>(null);
   const [activeTab, setActiveTab] = useState(milestones[0]?.id ?? "");
+
+  // Moves on by itself until somebody stops it; whoever asks their device
+  // for less motion has to start it.
+  const lessMotion = useSyncExternalStore(
+    subscribeToMotion,
+    () => window.matchMedia(LESS_MOTION).matches,
+    () => true,
+  );
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const playing = chosen ?? !lessMotion;
+  const [hovered, setHovered] = useState(false);
 
   const setTab = useCallback(
     (isNext: boolean) => {
@@ -78,15 +101,13 @@ const AboutMilestones = ({
   };
 
   useEffect(() => {
-    if (!api) return;
-
-    const autoplayOnSelectHandler = () => setTab(true);
-    api.on("autoplay:select", autoplayOnSelectHandler);
-
-    return () => {
-      api.off("autoplay:select", autoplayOnSelectHandler);
-    };
-  }, [api, milestones, activeTab, setTab]);
+    if (!api || !playing || hovered) return;
+    const timer = setTimeout(() => {
+      setTab(true);
+      api.scrollNext();
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [api, playing, hovered, setTab]);
 
   if (milestones.length === 0) {
     return null;
@@ -96,9 +117,15 @@ const AboutMilestones = ({
     <section id="milestones" className={cn("py-32", className)}>
       <div className="container space-y-7">
         <h2 className="text-center font-heading text-title font-semibold">
-          {title}
+          {dict.title}
         </h2>
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <Tabs
+          value={activeTab}
+          onValueChange={setActiveTab}
+          onMouseEnter={() => setHovered(true)}
+          onMouseLeave={() => setHovered(false)}
+          className="w-full"
+        >
           {milestones.map(
             ({ id, title, description, image, tagline, buttonText, href }) => (
               <TabsContent key={id} value={id} className="group">
@@ -158,18 +185,16 @@ const AboutMilestones = ({
                   }}
                   setApi={setApi}
                   className="[&>div]:py-2"
-                  plugins={[
-                    Autoplay({
-                      delay: 8000,
-                      stopOnMouseEnter: true,
-                      stopOnInteraction: false,
-                    }),
-                  ]}
+                  // Only layout: the tabs in it belong to the list.
+                  role="presentation"
+                  aria-roledescription={undefined}
                 >
                   <CarouselContent className="m-0 py-1">
-                    {milestones.map(({ id, tag }) => (
+                    {milestones.map(({ id, tag, title }) => (
                       <CarouselItem
                         key={id}
+                        role="presentation"
+                        aria-roledescription={undefined}
                         className="basis-1/2 p-0 sm:basis-1/3 lg:basis-1/4"
                       >
                         <div
@@ -180,6 +205,7 @@ const AboutMilestones = ({
                         >
                           <TabsTrigger
                             value={id}
+                            aria-label={`${tag}: ${title}`}
                             className={cn(
                               "group peer w-full py-0",
                               "after:opacity-20 group-data-horizontal/tabs:after:bottom-auto group-data-horizontal/tabs:after:h-px group-data-[variant=line]/tabs-list:data-active:after:opacity-20",
@@ -209,6 +235,7 @@ const AboutMilestones = ({
                   size="icon-lg"
                   variant="outline"
                   className="rounded-slider-button"
+                  aria-label={dict.previous}
                   onClick={onPreviousClick}
                 >
                   <ChevronLeft />
@@ -217,9 +244,19 @@ const AboutMilestones = ({
                   size="icon-lg"
                   variant="outline"
                   className="rounded-slider-button"
+                  aria-label={dict.next}
                   onClick={onNextClick}
                 >
                   <ChevronRight />
+                </Button>
+                <Button
+                  size="icon-lg"
+                  variant="outline"
+                  className="rounded-slider-button"
+                  aria-label={playing ? dict.pause : dict.play}
+                  onClick={() => setChosen(!playing)}
+                >
+                  {playing ? <Pause /> : <Play />}
                 </Button>
               </div>
             </div>

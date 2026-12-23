@@ -22,11 +22,13 @@ const BreadcrumbNavSelect = ({
   selectedHref,
 }: BreadcrumbNavSelectProps) => {
   const router = useRouter();
+  const current = options.find((option) => option.href === selectedHref)?.label;
 
   return (
     <Select value={selectedHref} onValueChange={(href) => router.push(href)}>
-      <SelectTrigger className="h-auto w-auto px-2 py-1">
-        <SelectValue />
+      <SelectTrigger aria-label={current} className="h-auto w-auto px-2 py-1">
+        {/* Also there before the page is interactive, unlike the default. */}
+        <SelectValue>{current}</SelectValue>
       </SelectTrigger>
       <SelectContent>
         {options.map((option) => (

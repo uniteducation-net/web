@@ -18,6 +18,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { SessionRepo, SessionUser } from "@/lib/session";
 import { openTallyPopup } from "@/components/feedback-button";
+import { LegalLinks } from "@/components/legal-links";
 import { Logo } from "@/components/logo";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -71,11 +72,8 @@ function repoUrl(repo: SessionRepo): string {
 
 /** 09 step 4: unpair = clear our session cookie, wipe local drafts, back to onboarding. */
 async function logout(router: ReturnType<typeof useRouter>) {
-  try {
-    await postJson("/api/auth/logout", {});
-  } catch {
-    // offline — clear locally anyway
-  }
+  // Offline or refused: the workspace opens again, so nobody is misled.
+  await postJson("/api/auth/logout", {}).catch(() => {});
   try {
     localStorage.clear();
   } catch {
@@ -278,6 +276,7 @@ export function WorkspaceSidebar({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <LegalLinks className="px-4 pt-1 pb-3" />
       </div>
     </div>
   );

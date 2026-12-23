@@ -82,7 +82,7 @@ const FeedbackButton = () => {
         event.preventDefault();
         void openTallyPopup();
       }}
-      className="inline-flex items-center gap-2 hover:text-primary"
+      className="inline-flex items-center gap-2 hover:text-link"
     >
       <MessageSquare className="size-4" />
       Feedback

@@ -3,6 +3,7 @@
 // quota), and only when something changed it stores one finished snapshot in
 // R2. Any failure leaves the last good snapshot where it is.
 
+import { logError } from "@/lib/log";
 import {
   buildGraph,
   SNAPSHOT_KEY,
@@ -49,7 +50,7 @@ async function fetchIcmReference(): Promise<IcmReference | null> {
     ]);
     return { commit: ICM_COMMIT, skill, core, forms };
   } catch (err) {
-    console.error("[resources] method reference could not be fetched", err);
+    logError("[resources] method reference could not be fetched", err);
     return null; // the library is still worth storing; retried next time
   }
 }

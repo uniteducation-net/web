@@ -14,7 +14,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  UnreadableFile,
+  FileRefused,
   type FileData,
   type WorkspaceFileApi,
 } from "./workspace-file-api";
@@ -30,7 +30,7 @@ interface FetchResult {
 }
 
 const reasonOf = (error: unknown) =>
-  error instanceof UnreadableFile ? error.message : undefined;
+  error instanceof FileRefused ? error.message : undefined;
 
 interface UseEditorFileInput {
   api: WorkspaceFileApi;
@@ -83,11 +83,14 @@ export function useEditorFile({
 
   const cacheRef = useRef(new Map<string, FileData>());
   const handledRefreshKeyRef = useRef(refreshKey);
+  // Answers can arrive after another file was opened.
+  const pathRef = useRef(path);
   // Latest callbacks for the fetch effect — mirrored into a ref so the
   // effect doesn't re-run (and re-fetch) when the parent re-renders.
   const cbRef = useRef({ onLoaded, onConflictExternal, onUnauthorized });
   useEffect(() => {
     cbRef.current = { onLoaded, onConflictExternal, onUnauthorized };
+    pathRef.current = path;
   });
 
   // Derive the view for the CURRENT path — a result for another path (or
@@ -131,6 +134,7 @@ export function useEditorFile({
       };
     }
 
+    const shown = cacheRef.current.get(path);
     if (refresh) cacheRef.current.clear();
     const cached = refresh ? undefined : cacheRef.current.get(path);
 
@@ -148,6 +152,13 @@ export function useEditorFile({
         if (cancelled) return;
         if (data === "unauthorized") {
           cbRef.current.onUnauthorized();
+          return;
+        }
+        if (refresh && isDirtyRef.current && shown) {
+          // Somebody started typing while this was loading: keep their text
+          // and the version it is based on.
+          cacheRef.current.set(path, shown);
+          if (shown.sha !== data.sha) cbRef.current.onConflictExternal();
           return;
         }
         cacheRef.current.set(path, data);
@@ -170,7 +181,6 @@ export function useEditorFile({
 
   // Manual refresh — quiet (no toast): the teacher asked for it.
   const refresh = () => {
-    cacheRef.current.delete(path);
     setRefreshing(true);
     (async () => {
       try {
@@ -179,10 +189,18 @@ export function useEditorFile({
           cbRef.current.onUnauthorized();
           return;
         }
+        if (pathRef.current !== path) return;
+        if (isDirtyRef.current) {
+          if (cacheRef.current.get(path)?.sha !== data.sha) {
+            cbRef.current.onConflictExternal();
+          }
+          return;
+        }
         cacheRef.current.set(path, data);
         setResult({ path, file: data, failed: false });
         cbRef.current.onLoaded(data, { refreshed: true, shaMoved: false });
       } catch (error) {
+        if (pathRef.current !== path) return;
         // Keep showing the last good copy — the teacher loses nothing.
         setResult((prev) =>
           prev && prev.path === path
@@ -202,6 +220,7 @@ export function useEditorFile({
         cbRef.current.onUnauthorized();
         return null;
       }
+      if (pathRef.current !== path) return null;
       cacheRef.current.set(path, data);
       setResult({ path, file: data, failed: false });
       return data;
@@ -212,7 +231,9 @@ export function useEditorFile({
 
   const markSaved = (saved: FileData) => {
     cacheRef.current.set(saved.path, saved);
-    setResult({ path: saved.path, file: saved, failed: false });
+    if (pathRef.current === saved.path) {
+      setResult({ path: saved.path, file: saved, failed: false });
+    }
   };
 
   // Auto-dismiss the "Updated just now" toast.

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { findExistingWorkspace } from "@/lib/github";
+import { logError } from "@/lib/log";
 import { WorkspaceShell } from "@/components/workspace/workspace-shell";
 import { WorkspaceUnavailable } from "@/components/workspace/workspace-unavailable";
 
@@ -18,14 +19,7 @@ export default async function WorkspacePage() {
   try {
     repo = await findExistingWorkspace(session);
   } catch (err) {
-    // Classified, credential-safe metadata (never headers/tokens/key
-    // material) — one grep in Vercel logs names the failure class.
-    console.error("workspace guard failed:", {
-      name: (err as Error)?.name,
-      status: (err as { status?: number })?.status,
-      url: (err as { request?: { url?: string } })?.request?.url,
-      message: (err as Error)?.message?.slice(0, 200),
-    });
+    logError("workspace guard failed", err);
     return <WorkspaceUnavailable />;
   }
   if (!repo) redirect("/workspace/start");

@@ -5,6 +5,8 @@
 // imported by client components only.
 // Plan: docs/plans/icm-workspace-plan/15-markdown-editor.md
 
+import { apiFetch } from "@/lib/api-client";
+
 export interface FileData {
   path: string;
   content: string;
@@ -18,8 +20,9 @@ export type WriteResult =
   | "sha_mismatch"
   | "unauthorized";
 
-/** The file exists but can't be edited here; `message` is meant for people. */
-export class UnreadableFile extends Error {}
+/** The server said no for a reason worth showing; `message` is meant for
+ *  people. */
+export class FileRefused extends Error {}
 
 export interface WorkspaceFileApi {
   read(path: string): Promise<FileData | "unauthorized">;
@@ -40,14 +43,14 @@ export const workspaceFileApi: WorkspaceFileApi = {
     if (res.status === 401) return "unauthorized";
     if (res.status === 413 || res.status === 415) {
       const { message } = (await res.json()) as { message: string };
-      throw new UnreadableFile(message);
+      throw new FileRefused(message);
     }
     if (!res.ok) throw new Error(`file fetch failed: ${res.status}`);
     return (await res.json()) as FileData;
   },
 
   async write({ path, content, sha }) {
-    const res = await fetch("/api/workspace/file", {
+    const res = await apiFetch("/api/workspace/file", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -58,8 +61,16 @@ export const workspaceFileApi: WorkspaceFileApi = {
       }),
     });
     if (res.status === 401) return "unauthorized";
-    if (res.status === 409) return "sha_mismatch";
-    if (!res.ok) throw new Error(`file write failed: ${res.status}`);
+    if (!res.ok) {
+      const { error, message } = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        message?: string;
+      };
+      if (error === "sha_mismatch") return error;
+      throw message
+        ? new FileRefused(message)
+        : new Error(`file write failed: ${res.status}`);
+    }
     return (await res.json()) as { path: string; sha: string };
   },
 };

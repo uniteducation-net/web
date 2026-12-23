@@ -174,7 +174,11 @@ export function FileTree({
   }
 
   return (
-    <div className={cn("flex flex-col gap-0.5 px-2 py-2", className)}>
+    <div
+      role="group"
+      aria-label="Files"
+      className={cn("flex flex-col gap-0.5 px-2 py-2", className)}
+    >
       {tree.map((node) => (
         <TreeRow
           key={node.path}
@@ -218,6 +222,7 @@ function TreeRow({
       <div>
         <button
           type="button"
+          aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
           className="flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-sm font-text text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
           style={{ paddingLeft: `${depth * 12 + 8}px` }}
@@ -263,6 +268,7 @@ function TreeRow({
   return (
     <button
       type="button"
+      aria-current={selected ? "page" : undefined}
       onClick={() => onSelect(node.path)}
       className={cn(
         "flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-sm font-text transition-colors",

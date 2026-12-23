@@ -20,7 +20,9 @@ export default function GlobalNotFound() {
   return (
     <html lang="en" className={`${fontVariables} h-full antialiased`}>
       <body className="min-h-full">
-        <NotFoundView homeHref="/" lang="en" />
+        <main>
+          <NotFoundView homeHref="/" lang="en" />
+        </main>
         <ConsentAnalytics />
       </body>
     </html>
