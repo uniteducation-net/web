@@ -11,9 +11,9 @@ minimumReleaseAgeExclude:
 overrides:
   # Security: pick up patched transitive deps, pinned to the major each
   # parent already expects so nothing jumps a breaking version.
-  # pnpm audit 2026-09-14:
-  # linkify-it <=5.0.1: quadratic-complexity DoS (via ansi-to-react)
-  linkify-it: ">=5.0.2"
+  # pnpm audit 2026-12-23:
+  # fflate <0.7.5: endless loop on broken ZIP files (via vinext > @vercel/og)
+  "fflate@<0.7.5": "~0.7.5"
   # pnpm audit 2026-12-07:
   # toml <=5.0.0: prototype pollution + CPU DoS (via remark-mdx-frontmatter)
   toml: ">=5.0.1"
