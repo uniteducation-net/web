@@ -185,3 +185,12 @@ test("only the canonical address may be indexed", async ({ request }) => {
     'rel="canonical" href="https://uniteducation.net/en"',
   );
 });
+
+test("browsers keep the hashed build files", async ({ request }) => {
+  const page = await (await request.get("/en")).text();
+  const file = /\/_next\/static\/[^"]+\.js/.exec(page)?.[0];
+  const response = await request.get(file!);
+  expect(response.headers()["cache-control"]).toBe(
+    "public, max-age=31536000, immutable",
+  );
+});
