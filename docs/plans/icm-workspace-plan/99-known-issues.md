@@ -265,7 +265,7 @@ Full write-up: [docs/security.md](../../security.md).
 **Open follow-ups (owner):**
 - 🔴 Confirm the AI Gateway budget cap is active (14 step 2) — it is the
   only hard stop on free-tier spend
-- 🟠 Vercel WAF rate-limit rules for `/api/newsletter`, `/api/agent` and
+- 🟠 Vercel WAF rate-limit rules for `/api/agent` and
   `/api/workspace/template-step` (plus `/api/chat`, #3)
 - 🟠 Server-side fair-use limit for the free AI tier: the `fu` cookie resets
   when cookies are cleared; a real limit needs a shared store, e.g. a Redis

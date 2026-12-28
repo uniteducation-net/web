@@ -4,7 +4,6 @@ import { expect, test } from "@playwright/test";
 
 const ANONYMOUS = [
   "/api/chat",
-  "/api/newsletter",
   "/api/workspace/template-step",
 ];
 const SIGNED_IN = [
@@ -58,7 +57,7 @@ test("too many requests are slowed down, per person", async ({ request }) => {
   const headers = someone();
   const statuses: number[] = [];
   for (let i = 0; i < 7; i++) {
-    const response = await request.post("/api/newsletter", {
+    const response = await request.post("/api/workspace/template-step", {
       data: {},
       headers,
     });
@@ -66,20 +65,11 @@ test("too many requests are slowed down, per person", async ({ request }) => {
   }
   expect(statuses.slice(0, 5)).toEqual([403, 403, 403, 403, 403]);
   expect(statuses).toContain(429);
-  const other = await request.post("/api/newsletter", {
+  const other = await request.post("/api/workspace/template-step", {
     data: {},
     headers: someone(),
   });
   expect(other.status()).toBe(403);
-});
-
-test("the newsletter without its address says so", async ({ request }) => {
-  const response = await request.post("/api/newsletter", {
-    data: { email: "someone@example.com" },
-    headers: { ...someone(), "x-turnstile-token": "test" },
-  });
-  expect(response.status()).toBe(503);
-  expect(await response.json()).toMatchObject({ error: "not_configured" });
 });
 
 test("a finished check counts for this address only", async ({ request }) => {

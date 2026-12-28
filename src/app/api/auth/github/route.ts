@@ -7,6 +7,7 @@ import { randomBytes, createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { connectProblem } from "@/lib/auth-redirect";
 import { signInOrigin } from "@/lib/host";
+import { requireEnv } from "@/lib/server-key";
 import {
   COOKIE_OPTIONS,
   OAUTH_STATE_COOKIE,
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
   const challenge = createHash("sha256").update(verifier).digest("base64url");
 
   const authorizeUrl = new URL("https://github.com/login/oauth/authorize");
-  authorizeUrl.searchParams.set("client_id", process.env.GITHUB_CLIENT_ID!);
+  authorizeUrl.searchParams.set("client_id", requireEnv("GITHUB_CLIENT_ID"));
   // GitHub compares this with the callback URLs registered on the app exactly;
   // an unregistered one ends in a 404 page at GitHub, without coming back.
   authorizeUrl.searchParams.set(

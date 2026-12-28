@@ -20,6 +20,17 @@ const nextConfig: NextConfig = {
         destination: "/workspace/template",
         permanent: false,
       },
+      // Preview pictures of links that were shared before December 2026.
+      {
+        source: "/:lang(en|de)/opengraph-image-:id",
+        destination: "/media/share/:lang.png",
+        permanent: true,
+      },
+      {
+        source: "/resources/opengraph-image-:id",
+        destination: "/media/share/resources.png",
+        permanent: true,
+      },
     ];
   },
 };

@@ -4,7 +4,8 @@
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 
 export function requireEnv(name: string): string {
-  const value = process.env[name];
+  // Pasted values often end in a line break.
+  const value = process.env[name]?.trim();
   if (!value) throw new Error(`Missing required setting ${name}.`);
   return value;
 }

@@ -69,8 +69,8 @@ against the account.
 | `pnpm test:e2e` | Builds the site and tests it in a browser (Playwright) |
 
 The browser tests run the built Worker against a stand-in for GitHub and for
-the AI (`tests/e2e/support/`). They never touch a real account, the newsletter
-or a form. The first time, run `pnpm exec playwright install chromium`.
+the AI (`tests/e2e/support/`). They never touch a real account or a form. The
+first time, run `pnpm exec playwright install chromium`.
 
 ## Docs
 
@@ -101,13 +101,15 @@ search engines not to index it. To allow signing in there, add the address to
 Before the site goes live:
 
 1. Publish to the Worker `united-web`, which `cloudflare.config.ts` names
-   together with its R2 bucket and AI Gateway, and connect the domain. The
-   beta is a Worker of its own that no build of this code updates any more.
+   together with its R2 bucket and AI Gateway, and connect the domain.
 2. Set the secrets, with the callback and setup addresses of the GitHub App on
    the final domain.
 3. Set a spending limit on the AI Gateway.
 4. Check that the date of the privacy policy and the terms is the day they
    take effect (`lastUpdated` in `src/content/terms/`).
 5. Sign in, create a workspace and ask the assistant something, once with the
-   real keys. Send the newsletter form once.
-6. Remove `vercel.json` when nothing is deployed there any more.
+   real keys.
+6. Once the site runs here for good: disconnect the repository in the old
+   Vercel project, then remove `vercel.json`. Two weeks after the move, remove
+   the folder `public/149e9513-…` too; its file says what it is for
+   (and take its line out of `tests/e2e/site.spec.ts`).

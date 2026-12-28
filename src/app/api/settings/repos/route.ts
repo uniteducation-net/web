@@ -21,7 +21,7 @@ export async function GET() {
   }
   const { installationId } = session;
 
-  const slug = process.env.GITHUB_APP_SLUG;
+  const slug = process.env.GITHUB_APP_SLUG?.trim();
   const installationUrl = slug
     ? `https://github.com/apps/${slug}/installations/${installationId}`
     : null;

@@ -13,6 +13,7 @@ import {
   isPersonalInstallation,
 } from "@/lib/github";
 import { signInOrigin } from "@/lib/host";
+import { requireEnv } from "@/lib/server-key";
 import {
   AUTH_NEXT_COOKIE,
   AUTH_NEXT_MAX_AGE,
@@ -85,8 +86,8 @@ export async function GET(request: NextRequest) {
         Accept: "application/json",
       },
       body: new URLSearchParams({
-        client_id: process.env.GITHUB_CLIENT_ID!,
-        client_secret: process.env.GITHUB_CLIENT_SECRET!,
+        client_id: requireEnv("GITHUB_CLIENT_ID"),
+        client_secret: requireEnv("GITHUB_CLIENT_SECRET"),
         code,
         // Only the user-initiated flow sent a PKCE challenge — GitHub-initiated
         // callbacks exchange without a verifier.
@@ -173,7 +174,7 @@ export async function GET(request: NextRequest) {
     // account, "All repositories" pre-selected). GitHub then bounces to
     // the app's Setup URL = /api/auth/github/installed (when configured) or
     // back here GitHub-initiated.
-    destination = new URL(`https://github.com/apps/${process.env.GITHUB_APP_SLUG}/installations/new`);
+    destination = new URL(`https://github.com/apps/${requireEnv("GITHUB_APP_SLUG")}/installations/new`);
   }
 
   const response = NextResponse.redirect(destination);

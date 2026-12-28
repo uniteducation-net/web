@@ -5,7 +5,6 @@ import { FaInstagram, FaLinkedin, FaYoutube } from "react-icons/fa";
 import { FeedbackButton } from "@/components/feedback-button";
 import { CookieSettingsButton } from "@/components/cookie-settings-button";
 import { Logo } from "@/components/logo";
-import { NewsletterForm } from "@/components/newsletter-form";
 import type { Locale } from "@/i18n-config";
 import { cn } from "@/lib/utils";
 
@@ -60,16 +59,6 @@ interface FooterDict {
   madeWithPost: string;
   cookieSettings: string;
   legalLabel: string;
-  newsletter: {
-    heading: string;
-    emailPlaceholder: string;
-    submit: string;
-    success: string;
-    error: string;
-    unavailable: string;
-    agreePre: string;
-    agreePost: string;
-  };
 }
 
 interface FooterProps {
@@ -84,8 +73,6 @@ const LEGAL_LINKS = ["impressum", "privacy", "terms"];
 
 const Footer = ({ className, lang, dict }: FooterProps) => {
   const prefix = `/${lang}`;
-  const privacyTitle =
-    dict.legal.find((item) => item.id === "privacy")?.title ?? "Privacy Policy";
   const sections = [
     {
       title: dict.about.label,
@@ -106,8 +93,8 @@ const Footer = ({ className, lang, dict }: FooterProps) => {
     <section className={cn("py-32", className)}>
       <div className="container">
         <footer>
-          <div className="grid grid-cols-4 justify-between gap-10 lg:grid-cols-6 lg:text-left">
-            <div className="col-span-4 flex w-full flex-col gap-6 lg:col-span-2">
+          <div className="grid grid-cols-2 gap-10 lg:grid-cols-4 lg:text-left">
+            <div className="col-span-2 flex w-full flex-col gap-6">
               {/* Logo */}
               <div className="flex items-center gap-2 lg:justify-start">
                 <Logo className="[&_.logo-text]:text-xl" />
@@ -144,7 +131,7 @@ const Footer = ({ className, lang, dict }: FooterProps) => {
               </div>
             </div>
             {sections.map((section, sectionIdx) => (
-              <div key={sectionIdx} className="col-span-2 md:col-span-1">
+              <div key={sectionIdx}>
                 <h2 className="mb-5 font-medium">{section.title}</h2>
                 <ul className="space-y-4 text-sm text-muted-foreground">
                   {section.links.map((link, linkIdx) => (
@@ -158,26 +145,6 @@ const Footer = ({ className, lang, dict }: FooterProps) => {
                 </ul>
               </div>
             ))}
-            <div className="col-span-4 md:col-span-2">
-              <h2 className="mb-5 font-medium">{dict.newsletter.heading}</h2>
-              <NewsletterForm
-                emailPlaceholder={dict.newsletter.emailPlaceholder}
-                submitLabel={dict.newsletter.submit}
-                successLabel={dict.newsletter.success}
-                errorLabel={dict.newsletter.error}
-                unavailableLabel={dict.newsletter.unavailable}
-              />
-              <p className="mt-1 text-xs font-medium text-muted-foreground">
-                {dict.newsletter.agreePre}
-                <Link
-                  href={`${prefix}/terms/privacy`}
-                  className="ml-1 text-link underline"
-                >
-                  {privacyTitle}
-                </Link>
-                {dict.newsletter.agreePost}
-              </p>
-            </div>
           </div>
           <div className="mt-20 flex flex-col justify-between gap-4 border-t pt-8 text-sm font-medium text-muted-foreground lg:flex-row lg:items-center lg:text-left">
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">

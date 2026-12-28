@@ -32,6 +32,16 @@ export function contentSecurityPolicy(nonce: string, dev = false): string {
   ].join("; ");
 }
 
+/**
+ * Where a plain http request belongs, or null. The zone's "Always Use HTTPS"
+ * answers these first; without it the policy above would send every style and
+ * script to https, where the http page may not load them.
+ */
+export function secureAddress(url: URL): string | null {
+  if (url.protocol !== "http:" || url.host !== CANONICAL_HOST) return null;
+  return `https://${url.host}${url.pathname}${url.search}`;
+}
+
 /** Headers every answer carries, whatever produced it. */
 export function applySecurityHeaders(headers: Headers, host: string): void {
   headers.set("X-Content-Type-Options", "nosniff");

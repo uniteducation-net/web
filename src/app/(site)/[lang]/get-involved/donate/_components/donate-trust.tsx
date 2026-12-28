@@ -41,7 +41,7 @@ const DonateTrust = ({ heading, items, lang, className }: DonateTrustProps) => (
               <span className="h-fit rounded-lg bg-muted p-2.5 shadow-sm">
                 <Icon className="size-5 text-muted-foreground" aria-hidden />
               </span>
-              <div>
+              <div className="min-w-0">
                 <h3 className="font-heading text-lg font-medium">
                   {item.title}
                 </h3>

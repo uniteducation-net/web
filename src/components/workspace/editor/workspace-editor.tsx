@@ -21,6 +21,7 @@ import {
   fetchAuthStatus,
   openAuthPopup,
 } from "@/lib/auth-popup";
+import { reopenShownWorkspace } from "@/lib/api-client";
 import { splitFrontmatter } from "@/lib/frontmatter";
 import { cn } from "@/lib/utils";
 import { EditorConflictBanner } from "./editor-conflict-banner";
@@ -129,11 +130,13 @@ export function WorkspaceEditor({
         return false;
       }
       const status = await fetchAuthStatus();
-      if (status.authenticated) {
-        router.refresh();
-        return true;
+      if (!status.authenticated) return false;
+      if (!(await reopenShownWorkspace())) {
+        setSaveError("Couldn't open this workspace again — try once more.");
+        return false;
       }
-      return false;
+      router.refresh();
+      return true;
     } finally {
       reconnectingRef.current = false;
     }

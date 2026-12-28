@@ -6,7 +6,7 @@ import { AnalyticsBeacon } from "./analytics-beacon";
  * the "analytics" category.
  */
 const ConsentAnalytics = () => {
-  const token = process.env.CF_WEB_ANALYTICS_TOKEN;
+  const token = process.env.CF_WEB_ANALYTICS_TOKEN?.trim();
   return token ? <AnalyticsBeacon token={token} /> : null;
 };
 

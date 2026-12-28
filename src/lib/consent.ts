@@ -3,7 +3,7 @@
 //
 // Categories:
 // - essential — always on, never stored: the sign-in cookies, the Turnstile
-//   check on forms, and this consent cookie itself.
+//   check on the chat and the workspace, and this consent cookie itself.
 // - analytics — loads Cloudflare Web Analytics (see consent-analytics.tsx).
 // - external — GENERAL bucket for ALL third-party content. Every embed that
 //   phones a third party (Tally forms on the join pages, and any future
@@ -29,7 +29,8 @@
 import { useSyncExternalStore } from "react";
 
 const CONSENT_COOKIE = "ue_consent";
-const CONSENT_VERSION = 1;
+/** 2: visits are counted by Cloudflare, no longer by Vercel. */
+const CONSENT_VERSION = 2;
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 180;
 
 export interface ConsentChoices {

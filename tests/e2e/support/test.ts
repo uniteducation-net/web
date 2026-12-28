@@ -78,20 +78,21 @@ export const github = {
     context.addCookies([
       { name: "fake_login", value: login, domain: "localhost", path: "/" },
     ]),
-  putFile: (login: string, path: string, content: string, encoding = "utf8") =>
-    control("PUT", "file", {
-      login,
-      repo: "UnitEd-Workspace",
-      path,
-      content,
-      encoding,
-    }),
-  async readFile(login: string, path: string): Promise<string | null> {
-    const query = new URLSearchParams({
-      login,
-      repo: "UnitEd-Workspace",
-      path,
-    });
+  addRepo: (login: string, repo: string, description: string) =>
+    control("PUT", "repo", { login, repo, description }),
+  putFile: (
+    login: string,
+    path: string,
+    content: string,
+    encoding = "utf8",
+    repo = "UnitEd-Workspace",
+  ) => control("PUT", "file", { login, repo, path, content, encoding }),
+  async readFile(
+    login: string,
+    path: string,
+    repo = "UnitEd-Workspace",
+  ): Promise<string | null> {
+    const query = new URLSearchParams({ login, repo, path });
     const response = await fetch(`${GITHUB}/test/file?${query}`);
     return response.ok ? await response.text() : null;
   },

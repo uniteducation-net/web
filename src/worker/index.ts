@@ -5,6 +5,7 @@ import app from "vinext/server/fetch-handler";
 import {
   applySecurityHeaders,
   contentSecurityPolicy,
+  secureAddress,
 } from "../lib/security-headers";
 import { createFirstFill, refreshResources } from "./refresh-resources";
 
@@ -21,6 +22,8 @@ const firstFill = createFirstFill();
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    const secure = secureAddress(url);
+    if (secure) return Response.redirect(secure, 308);
 
     let response: Response;
     if (url.pathname.startsWith("/media/")) {

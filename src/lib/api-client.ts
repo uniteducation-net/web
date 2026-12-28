@@ -49,6 +49,15 @@ export const postJson = (
     body: JSON.stringify(body),
   });
 
+/** After signing in again: the new session would start with the first workspace
+ *  it finds, so it is told which one this tab shows. */
+export async function reopenShownWorkspace(): Promise<boolean> {
+  if (!shownWorkspace) return true;
+  const [owner, name] = shownWorkspace.split("/");
+  const response = await postJson("/api/settings", { repo: { owner, name } });
+  return response.ok;
+}
+
 /** For the chats: they show `error.message`, so an error answer becomes the
  *  sentence the server wrote for people. */
 export const chatFetch: typeof fetch = async (input, init) => {

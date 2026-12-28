@@ -350,3 +350,57 @@ test("a tab that shows another workspace can't write", async ({ page }) => {
   expect(result).toEqual([409, "workspace_changed"]);
   expect(await github.readFile(login, "new.md")).toBeNull();
 });
+
+test("saving after signing in again stays in the workspace the tab shows", async ({
+  page,
+}) => {
+  const login = newLogin();
+  await createWorkspace(page, login);
+  const second = "Second-Workspace";
+  await github.addRepo(login, second, "My UnitEd Workspace");
+  for (const repo of ["UnitEd-Workspace", second])
+    await github.putFile(login, "notes.md", "# Notes\n", "utf8", repo);
+  const chosen = await page.evaluate(
+    async (repo) =>
+      (
+        await fetch("/api/settings", {
+          method: "POST",
+          body: JSON.stringify({ repo }),
+        })
+      ).status,
+    { owner: login, name: second },
+  );
+  expect(chosen).toBe(200);
+  await page.goto("/workspace");
+  await interactive(page);
+  await page.getByRole("button", { name: "notes", exact: true }).click();
+  const editor = page.locator(".ProseMirror");
+  await editor.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" for Monday");
+
+  await page.context().clearCookies({ name: "__Host-session" });
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect
+    .poll(() => github.readFile(login, "notes.md", second))
+    .toContain("Notes for Monday");
+  expect(await github.readFile(login, "notes.md")).toBe("# Notes\n");
+
+  // Asked directly, the server refuses too.
+  await page.context().clearCookies({ name: "__Host-session" });
+  await page.goto("/api/auth/github?next=/workspace/auth-complete");
+  await page.waitForURL("**/workspace/auth-complete");
+  const status = await page.evaluate(
+    async (workspace) =>
+      (
+        await fetch("/api/workspace/file", {
+          method: "PUT",
+          headers: { "X-Workspace": workspace },
+          body: JSON.stringify({ path: "new.md", content: "x" }),
+        })
+      ).status,
+    `${login}/${second}`,
+  );
+  expect(status).toBe(409);
+  expect(await github.readFile(login, "new.md")).toBeNull();
+});

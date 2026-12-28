@@ -80,7 +80,7 @@ const AboutMission = ({ dict }: AboutMissionProps) => {
                   {item.description}
                 </p>
               </div>
-              <div className="flex-1 max-lg:ml-10">
+              <div className="min-w-0 flex-1 max-lg:ml-10">
                 <div className="text-start lg:pointer-events-none lg:hidden">
                   <h3 className="text-2xl tracking-[-0.96px]">{item.title}</h3>
                   <p className="mt-2.5 mb-10 max-w-[300px] tracking-[-0.32px] text-balance text-muted-foreground">
@@ -88,11 +88,11 @@ const AboutMission = ({ dict }: AboutMissionProps) => {
                   </p>
                 </div>
                 <div className="flex items-start justify-start">
-                  <div className={` ${item.reverse ? "lg:ml-auto" : ""}`}>
+                  <div className={`min-w-0 ${item.reverse ? "lg:ml-auto" : ""}`}>
                     <div className="px-6 lg:px-10">
                       <DiagonalPattern className="h-6 lg:h-10" />
                     </div>
-                    <div className="relative grid grid-cols-[auto_1fr_auto] items-stretch">
+                    <div className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-stretch">
                       <DiagonalPattern className="h-full w-6 lg:w-10" />
                       <IllustrationImage
                         src={item.image}

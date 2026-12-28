@@ -51,7 +51,7 @@ const HomeHero = ({ className, dict, lang }: HomeHeroProps) => {
           <p className="max-w-[22.5rem] text-center text-lead text-muted-foreground md:max-w-[35rem]">
             {dict.subtitle}
           </p>
-          <div className="flex items-center gap-8 pt-6">
+          <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-4 pt-6">
             <Button
               asChild
               className="block h-fit w-fit animate-shadow-ping rounded-md px-6 py-3.5 text-center text-lg"

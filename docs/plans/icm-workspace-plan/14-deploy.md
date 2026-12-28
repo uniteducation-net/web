@@ -83,7 +83,7 @@ Prerequisites: 01–13 all verified. Last file.
   Production.
 - **Still open (owner, dashboard):** confirm the AI Gateway budget cap (step
   2); add Vercel WAF rate-limit rules for `/api/chat` (99 #3) and for
-  `/api/newsletter`, `/api/agent` and `/api/workspace/template-step` (99
+  `/api/agent` and `/api/workspace/template-step` (99
   #12). Security overview: `docs/security.md`.
 
 ## Done when

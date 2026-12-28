@@ -51,6 +51,21 @@ export function isCrossOrigin(request: Request): boolean {
   }
 }
 
+/** Refuses when the calling tab shows another workspace than the one this
+ *  request would write into. */
+export function refuseOtherWorkspace(
+  request: Request,
+  workspace: { owner: string; name: string },
+): Response | null {
+  const shown = request.headers.get(WORKSPACE_HEADER);
+  if (!shown || shown === `${workspace.owner}/${workspace.name}`) return null;
+  return refuse(
+    409,
+    "workspace_changed",
+    "You switched to another workspace in a different tab. Copy anything you still need, then reload this page.",
+  );
+}
+
 /** Null when the request may go on, otherwise the answer to send. */
 export async function guardRequest(
   request: Request,
@@ -60,14 +75,8 @@ export async function guardRequest(
     return refuse(403, "access_denied", "This request was not accepted.");
   }
 
-  const shown = request.headers.get(WORKSPACE_HEADER);
-  if (shown && workspace && shown !== `${workspace.owner}/${workspace.name}`) {
-    return refuse(
-      409,
-      "workspace_changed",
-      "You switched to another workspace in a different tab. Copy anything you still need, then reload this page.",
-    );
-  }
+  const otherWorkspace = workspace && refuseOtherWorkspace(request, workspace);
+  if (otherWorkspace) return otherWorkspace;
 
   const address = clientAddress(request.headers);
   const limiter = {
@@ -141,7 +150,7 @@ async function verifyTurnstile(
   token: string,
   request: Request,
 ): Promise<"passed" | "failed" | "unavailable"> {
-  const secret = process.env.TURNSTILE_SECRET_KEY;
+  const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
   if (!secret) {
     console.error("human check: TURNSTILE_SECRET_KEY is not set");
     return "unavailable";
@@ -175,12 +184,15 @@ async function verifyTurnstile(
       }
       return "failed";
     }
-    // A token solved on another site doesn't count. (Cloudflare's test keys
-    // answer with a made-up host name.)
-    const sameHost =
-      result.metadata?.result_with_testing_key === true ||
-      result.hostname === new URL(request.url).hostname;
-    return sameHost ? "passed" : "failed";
+    const { hostname } = new URL(request.url);
+    // Cloudflare's test key accepts everything and names a made-up host.
+    if (result.metadata?.result_with_testing_key) {
+      if (hostname === "localhost") return "passed";
+      console.error("human check: TURNSTILE_SECRET_KEY is the test key");
+      return "unavailable";
+    }
+    // A token solved on another site doesn't count.
+    return result.hostname === hostname ? "passed" : "failed";
   } catch (error) {
     logError("human check: Turnstile not reachable", error);
     return "unavailable";

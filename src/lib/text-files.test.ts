@@ -24,6 +24,12 @@ describe("splitFrontmatter", () => {
     expect(splitFrontmatter("---\na: 1\n---\n\n# Step").body).toBe("# Step");
     expect(splitFrontmatter("# T\n\n---\na\n---\n").header).toBe("");
   });
+
+  it("hides nothing of a step file that the earlier editor changed", () => {
+    const file =
+      "---\n\n## category: 1.3\nresource: 20-resources/20\\_links/a.md\n\n# Step 1\n\nMy notes\n\n---\n\nWhen you've tried it…\n";
+    expect(splitFrontmatter(file)).toEqual({ header: "", body: file });
+  });
 });
 
 describe("decodeText", () => {

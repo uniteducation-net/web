@@ -20,7 +20,8 @@ export async function generateMetadata({
   return {
     metadataBase: new URL(siteUrl),
     title: {
-      default: `UnitEd — ${dict.homeHero.heading}`,
+      // Without the soft hyphens that let the heading break on a phone.
+      default: `UnitEd — ${dict.homeHero.heading.replaceAll("\u00ad", "")}`,
       template: `%s — UnitEd`,
     },
     description: dict.homeHero.subtitle,

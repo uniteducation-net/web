@@ -8,7 +8,7 @@ import { formatDate } from "@/lib/utils";
 import { getDictionary } from "../dictionaries";
 import { Highlights } from "./_components/highlights";
 import { LatestUpdates } from "./_components/latest-updates";
-import { UpdatesNewsletter } from "./_components/updates-newsletter";
+import { RecentUpdates } from "./_components/recent-updates";
 
 export async function generateMetadata({
   params,
@@ -58,18 +58,9 @@ export default async function UpdatesPage({
         heading={dict.updates.highlightsHeading}
         items={highlighted}
       />
-      <UpdatesNewsletter
-        newsletterLabel={dict.updates.newsletter.label}
-        newsletterHeading={dict.updates.newsletter.heading}
-        newsletterDescription={dict.updates.newsletter.description}
-        emailPlaceholder={dict.updates.newsletter.emailPlaceholder}
-        subscribeLabel={dict.updates.newsletter.subscribe}
-        successLabel={dict.updates.newsletter.success}
-        errorLabel={dict.updates.newsletter.error}
-        unavailableLabel={dict.updates.newsletter.unavailable}
-        disclaimer={dict.updates.newsletter.disclaimer}
-        postsLabel={dict.updates.newsletter.postsLabel}
-        allPostsLabel={dict.updates.newsletter.allPostsLabel}
+      <RecentUpdates
+        label={dict.updates.recent.label}
+        allLabel={dict.updates.recent.all}
         posts={updates.slice(0, 4).map((entry) => ({
           id: entry.slug,
           category: entry.frontmatter.tags?.[0] ?? "",

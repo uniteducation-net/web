@@ -126,4 +126,4 @@ If you are unsure whether something is allowed, email us first.
 How the app is protected, the checklist for new code and the dependency
 policy are in [`docs/security.md`](docs/security.md). Keep the contacts
 here and in `src/lib/security-txt.ts` in step. The `security.txt` expiry
-renews itself: each deploy sets it 120 days ahead.
+always lies 120 days ahead; the Worker works it out itself.

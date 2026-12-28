@@ -16,6 +16,7 @@ import {
   fetchAuthStatus,
   openAuthPopup,
 } from "@/lib/auth-popup";
+import { reopenShownWorkspace } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
 /** Tree labels hide the ".md" extension — users see "CONTEXT", the path
@@ -120,7 +121,9 @@ export function FileTree({
             return; // skeleton stays up until the redirect lands
           }
           const status = await fetchAuthStatus();
-          if (status.authenticated) return loadTree(true);
+          if (status.authenticated && (await reopenShownWorkspace())) {
+            return loadTree(true);
+          }
           router.replace(authStartUrl("/workspace"));
           return;
         }

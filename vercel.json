@@ -1,10 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "git": {
-    "deploymentEnabled": {
-      "main": false,
-      "claude/cloudflare-beta": false,
-      "claude/cf-build": false
-    }
-  }
+  "git": { "deploymentEnabled": false }
 }

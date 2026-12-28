@@ -6,12 +6,12 @@ This repository is public. The reporting policy for outside researchers is [`SEC
 
 ## How the app is protected
 
-The site is one Cloudflare Worker. Every request except the hashed build files (`public/_headers`) passes `src/worker/index.ts`, which adds the CSP with a fresh nonce and the other security headers. There are four trust boundaries.
+The site is one Cloudflare Worker. Every request except the hashed build files (`public/_headers`) and one small file for tabs opened before the move (`public/149e9513-…`) passes `src/worker/index.ts`, which adds the CSP with a fresh nonce and the other security headers. There are four trust boundaries.
 
-1. **Anonymous site.** Public pages are rendered on the server from MDX and from a stored snapshot of the public Resources repo. The anonymous writing routes are the newsletter form (`/api/newsletter`), the onboarding chat (`/api/chat`), the template workspace step (`/api/workspace/template-step`) and logging out. The first three ask for the human check. The chat and the template step spend the project's AI allowance, so they are also counted per visitor and size-capped.
+1. **Anonymous site.** Public pages are rendered on the server from MDX and from a stored snapshot of the public Resources repo. The anonymous writing routes are the onboarding chat (`/api/chat`), the template workspace step (`/api/workspace/template-step`) and logging out. The first two ask for the human check. They spend the project's AI allowance, so they are also counted per visitor and size-capped.
 2. **GitHub-authenticated workspace.** Sign-in goes through a GitHub App (OAuth with `state` and PKCE). The session is the encrypted `__Host-session` cookie (JWE, `dir` + `A256GCM`, keyed by `SESSION_SECRET`). It holds the GitHub user tokens, the installation id, the chosen repo and any own AI keys. A session ends 30 days after signing in at the latest. The server keeps the list of live session ids per login in a Durable Object (`SessionRegistry`), so a session that was ended is worthless wherever a copy of its cookie went. The teacher's GitHub repo is the data store.
 3. **AI chat and agent.** The browser posts the whole chat history, so everything in it is untrusted. The server cleans and size-caps it. The agent's tools write only to the session's repo. Paths the model chooses must pass `isValidAgentWritePath()`; `createNextStep` writes fixed paths built on the server. The tools also read the Resources snapshot, the pinned ICM reference and provider pages listed in the Resources index, never a URL the model picks. Text from all of these is framed as reference material in the prompts. That lowers prompt-injection risk but does not remove it, so the hard limits are the tool rules: no hidden paths, size caps on file reads and listings, no delete tool, no replacing a version the assistant hasn't read.
-4. **Outbound fetches.** Most targets are fixed on the server: GitHub, the AI providers, Turnstile and the newsletter webhook. The one exception is provider pages, whose URLs come from repo content (the Resources index). These go through an SSRF guard.
+4. **Outbound fetches.** Most targets are fixed on the server: GitHub, the AI providers and Turnstile. The one exception is provider pages, whose URLs come from repo content (the Resources index). These go through an SSRF guard.
 
 Route handlers get no built-in Origin check (only Server Actions do), and JSON can also arrive as a `text/plain` form post. That is why every mutating route calls `guardRequest()` itself.
 
@@ -21,8 +21,8 @@ Route handlers get no built-in Origin check (only Server Actions do), and JSON c
 | --- | --- | --- | --- |
 | CSRF / cross-site posts | `guardRequest()`, which runs `isCrossOrigin()` | `src/lib/request-guard.ts` | If `Sec-Fetch-Site` is present, it must be `same-origin`. Otherwise the `Origin` host must equal the request's host. An unparseable `Origin` (such as `null`) is refused. A request with neither header (curl, server-to-server) passes, because it carries no ambient cookie. |
 | Too many requests | `guardRequest()` with `rate` | `src/lib/request-guard.ts`, `cloudflare.config.ts` | 5, 20 or 60 requests a minute per route, counted per login or, for visitors, per address (IPv6 per /64). Cloudflare counts per location, so these are brakes, not exact numbers. |
-| Bots | `guardRequest()` with `human: true` | `src/lib/request-guard.ts`, `src/lib/turnstile.ts`, `src/lib/api-client.ts` | Cloudflare Turnstile. The token is checked with Cloudflare and must have been solved on this host. A signed cookie, bound to the visitor's address, remembers the result for an hour. If the check can't run, the route refuses. |
-| Writes from an outdated tab | `guardRequest()` with `workspace` | `src/lib/request-guard.ts` | Every tab sends the workspace it shows. A write into another one is refused with 409. |
+| Bots | `guardRequest()` with `human: true` | `src/lib/request-guard.ts`, `src/lib/turnstile.ts`, `src/lib/api-client.ts` | Cloudflare Turnstile. The token is checked with Cloudflare and must have been solved on this host. A signed cookie, bound to the visitor's address, remembers the result for an hour. If the check can't run, the route refuses. Cloudflare's test key counts on localhost only. |
+| Writes from an outdated tab | `guardRequest()` with `workspace`, or `refuseOtherWorkspace()` when the workspace is only known later | `src/lib/request-guard.ts` | Every tab sends the workspace it shows. A write into another one is refused with 409. |
 | Open redirect | `sanitizeNext()` | `src/lib/session.ts` | Accepts only a path that starts with a single `/`. Resolves it with WHATWG `URL` against a dummy origin and refuses anything that leaves the origin or normalises to `//`. Falls back to `/workspace`. Applied when the flow starts (`src/app/api/auth/github/route.ts`), in the callback, and in `/installed`, including on values read back from signed cookies. |
 | Sign-in address | `signInOrigin()`, `isAllowedHost()` | `src/lib/host.ts` | Signing in returns only to uniteducation.net, this machine, or a host listed in `ALLOWED_HOSTS`. |
 | Planted cookies | `__Host-` names, `sealOAuthState()` / `sealAuthNext()` and their counterparts | `src/lib/session.ts`, `src/lib/server-key.ts` | All cookies of the server are `__Host-`, `Secure`, httpOnly and signed or encrypted, so a sibling subdomain can't set them. Each signed token is bound to one purpose and expires (30 minutes, 10 minutes, 1 hour). |
@@ -44,13 +44,13 @@ Route handlers get no built-in Origin check (only Server Actions do), and JSON c
 | XSS through JSON-LD | `serializeJsonLd()` | `src/lib/site.ts` | Runs `JSON.stringify` and escapes `<` as `\u003c`. Used in `src/app/(site)/[lang]/layout.tsx`, the updates and events detail pages and `src/app/(app)/resources/all/[...path]/page.tsx`. |
 | Draft leakage | `isDraft()` | `src/lib/content.ts` | Drafts are left out of `getAllContent()` (all listings), `src/app/sitemap.ts` and `src/app/llms-full.txt/route.ts`. The updates detail page returns 404 for them. |
 | Content in logs | `logError()` | `src/lib/log.ts` | Errors from GitHub and AI providers contain the request, and with it what people wrote or a key. Only their kind, status and request id are logged. |
-| Hung upstreams | `AbortSignal.timeout()` | newsletter, provider pages, Turnstile, token refresh, snapshot | 10 to 30 seconds. |
+| Hung upstreams | `AbortSignal.timeout()` | provider pages, Turnstile, token refresh, snapshot | 10 to 30 seconds. |
 | Browser hardening | `contentSecurityPolicy()`, `applySecurityHeaders()` | `src/lib/security-headers.ts` | Scripts run only with the nonce of the answer or from three named origins; exact origins for everything else, `frame-ancestors 'self'`. Also `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS, and `noindex` on every host but uniteducation.net. |
 | Keys in the published build | `scripts/check-output.mjs` | CI job `build` | The build runs without any key and is searched for keys, local paths, old services and the test stand-ins before it becomes the artifact. |
 
 ## Checklist when adding code
 
-- **New mutating API route (POST/PUT/PATCH/DELETE).** Call `guardRequest()` with the route's own name and return its answer before reading the body or doing any work. Anonymous routes call it first, with `human: true` if they cost money or send mail. Session-gated routes call it right after the 401/409 session check, with the login and the workspace they write into. Read the body with `readJson()`. Call the route from the browser through `postJson()` or `apiFetch()`, which also show the human check.
+- **New mutating API route (POST/PUT/PATCH/DELETE).** Call `guardRequest()` with the route's own name and return its answer before reading the body or doing any work. Anonymous routes call it first, with `human: true` if they cost money. Session-gated routes call it right after the 401/409 session check, with the login and the workspace they write into. Read the body with `readJson()`. Call the route from the browser through `postJson()` or `apiFetch()`, which also show the human check.
 - **No user-driven state changes in GET handlers.** Exceptions: the OAuth navigation flow under `src/app/api/auth/github/` (protected by `state`, PKCE and the checks above), and session upkeep in `findExistingWorkspace()` (`src/lib/github.ts`), which the tree and file GET routes use to re-bind or drop the repo and installation from GitHub's own state, never from request input.
 - **Redirect target from a query string, body or cookie.** Pass it through `sanitizeNext()`, even after reading it from a signed cookie.
 - **New cookie.** Name it `__Host-…`, use `COOKIE_OPTIONS`, sign it with `signToken()` under its own purpose, keep it short-lived, and add it to the privacy policy.
@@ -79,7 +79,9 @@ npx -y pnpm@10.34.9 audit          # all dependencies; also a CI job
 npx -y pnpm@10.34.9 why <package>  # find which parent pulls it in
 ```
 
-Status on 2026-12-23: no known vulnerabilities.
+Status on 2026-12-28: no known vulnerabilities.
+
+A green audit doesn't cover everything: advisories for `vinext` and `@vitejs/plugin-rsc` never reach the npm database, those for `next`, `react` and `undici` often weeks late. Once a month, and before every deploy, look at the Security page of their GitHub repositories: `cloudflare/vinext`, `vitejs/vite-plugin-react`, `vercel/next.js`, `facebook/react`, `nodejs/undici`.
 
 ## Testing security changes locally
 
@@ -100,7 +102,7 @@ Status on 2026-12-23: no known vulnerabilities.
 `pnpm test`, `pnpm typecheck`, `pnpm lint` and `pnpm test:e2e` all have to pass; CI runs them on every push. To try the guard by hand, run `pnpm build && pnpm preview`:
 
 ```sh
-B=http://localhost:3000/api/newsletter
+B=http://localhost:3000/api/chat
 # Cross-site -> 403 access_denied
 curl -s -w ' %{http_code}\n' -X POST $B -H 'Sec-Fetch-Site: cross-site' -d '{}'
 # Same origin -> passes that check, then 403 human_check_required
@@ -120,7 +122,14 @@ curl -s -w ' %{http_code}\n' -X POST $B -H 'Sec-Fetch-Site: same-origin' -d '{}'
 - Vercel BotID, AI Gateway and Analytics, ImageKit and undici were replaced by Turnstile with rate limits, Cloudflare's AI Gateway, Web Analytics, static files and plain `fetch`.
 - Sessions can be ended on the server and end after 30 days; cookies are `__Host-`; the AI allowance is counted on the server; scripts need a nonce; the ICM reference is pinned.
 - An independent review of the workspace led to the workspace check per tab, the version check for the assistant, `logError()` and booking every agent step.
-- Checked on 2026-12-23, on the built Worker: types, lint, unit tests, browser tests (every public page in both languages, WCAG 2.2 AA as far as a program can check it, sign-in, workspace, assistant, sessions), the search of the build output and the dependency audit. On the beta, with the real model: the onboarding interview in German and English. Not checked yet, because it needs the real keys: sign-in with the real GitHub App, the workspace assistant with the real model, and the newsletter.
+- Checked on 2026-12-23, on the built Worker: types, lint, unit tests, browser tests (every public page in both languages, WCAG 2.2 AA as far as a program can check it, sign-in, workspace, assistant, sessions), the search of the build output and the dependency audit. On the beta, with the real model: the onboarding interview in German and English. Not checked yet, because it needs the real keys: sign-in with the real GitHub App and the workspace assistant with the real model.
+- 2026-12-28, before the move of the domain:
+  - the newsletter sign-up is gone, and with it Acumbamail and the route `/api/newsletter`
+  - http requests to the real address go to https even if the zone doesn't do it
+  - Cloudflare's Turnstile test key no longer counts on a real address
+  - after signing in again in the small window, the tab keeps the workspace it shows (`reopenShownWorkspace()`), and a save can't land in another one
+  - signing out also removes the cookies of the site before the move
+  - the cookie banner asks once more, because another provider would count visits (`CONSENT_VERSION` 2)
 
 ### 2026-12 hardening
 
@@ -137,4 +146,4 @@ curl -s -w ' %{http_code}\n' -X POST $B -H 'Sec-Fetch-Site: same-origin' -d '{}'
   - `sanitizeNext()` refuses results that normalise to `//`, with a fuzz test
   - agent size caps are split between the free tier and own keys, and an over-cap request now gets a stream error
 - `21b4312`: the home hero "Get involved" link is now locale-prefixed. The unprefixed link caused a prefetch loop through the `/` to `/{lang}` redirect.
-- Public security policy: `SECURITY.md` (reporting channels, scope, safe harbour) and `/.well-known/security.txt`, whose expiry renews to 120 days ahead on every deploy. GitHub private vulnerability reporting was enabled the same day. Also size caps on background evaluation text (`clipEvaluationText()`) and on `readIcmReference` output.
+- Public security policy: `SECURITY.md` (reporting channels, scope, safe harbour) and `/.well-known/security.txt`, whose expiry always lies 120 days ahead. GitHub private vulnerability reporting was enabled the same day. Also size caps on background evaluation text (`clipEvaluationText()`) and on `readIcmReference` output.

@@ -18,6 +18,7 @@ import {
   pickResource,
 } from "./evaluation";
 import { buildStepFiles } from "./provisioning";
+import { readStepHeader } from "./step-header";
 import { withinAllowance, type Allowance } from "./usage";
 import {
   PROFILE_MAIN,
@@ -340,10 +341,8 @@ export function createWorkspaceTools({
           ),
         );
         for (const step of steps) {
-          const head = step?.content.split("\n").slice(0, 10).join("\n") ?? "";
-          const resourcePath = head.match(/^resource:\s*(.+)$/m)?.[1]?.trim();
-          const category = head.match(/^category:\s*(.+)$/m)?.[1]?.trim();
-          if (resourcePath) usedPaths.push(resourcePath);
+          const { resource, category } = readStepHeader(step?.content ?? "");
+          if (resource) usedPaths.push(resource);
           if (category) doneCategories.push(category);
         }
 

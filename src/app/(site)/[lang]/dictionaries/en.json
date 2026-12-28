@@ -79,16 +79,6 @@
     "madeWithPre": "Made with",
     "madeWithPost": "globally.",
     "cookieSettings": "Cookie settings",
-    "newsletter": {
-      "heading": "Newsletter",
-      "emailPlaceholder": "Email",
-      "submit": "Subscribe",
-      "success": "Almost there — check your inbox to confirm your subscription.",
-      "error": "Something went wrong. Please try again.",
-      "unavailable": "Newsletter sign-up isn't open yet. Please come back soon.",
-      "agreePre": "By submitting, you agree to our",
-      "agreePost": ""
-    },
     "legalLabel": "Legal"
   },
   "cookieBanner": {
@@ -164,20 +154,11 @@
     "heading": "Updates",
     "readMore": "Read more",
     "highlightsHeading": "Highlights",
-    "latestHeading": "Latest updates",
+    "latestHeading": "All updates",
     "latestDescription": "News, recaps, and notes from the UnitEd team.",
-    "newsletter": {
-      "label": "Newsletter",
-      "heading": "Stay in the loop",
-      "description": "Teaching materials, project news, and stories from the community — once a month, straight to your inbox.",
-      "emailPlaceholder": "Email",
-      "subscribe": "Subscribe",
-      "success": "Almost there — check your inbox to confirm your subscription.",
-      "error": "Something went wrong. Please try again.",
-      "unavailable": "Newsletter sign-up isn't open yet. Please come back soon.",
-      "disclaimer": "Unsubscribe any time.",
-      "postsLabel": "Latest posts",
-      "allPostsLabel": "All"
+    "recent": {
+      "label": "Latest updates",
+      "all": "All"
     },
     "onThisPage": "On this page",
     "shareArticle": "Share this article",

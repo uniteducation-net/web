@@ -105,6 +105,22 @@ describe("guardRequest", () => {
     ]);
   });
 
+  it("lets Cloudflare's test key count on this machine only", async () => {
+    siteverify.mockImplementation(async () =>
+      Response.json({
+        success: true,
+        hostname: "example.com",
+        metadata: { result_with_testing_key: true },
+      }),
+    );
+    expect(await refusal(await guardRequest(withToken(), options))).toEqual([
+      503,
+      "human_check_unavailable",
+    ]);
+    const local = new Request("http://localhost:3000/api/chat", withToken());
+    expect(await guardRequest(local, options)).toBeNull();
+  });
+
   it("stays closed when Turnstile is out of reach or set up wrong", async () => {
     const unavailable = [503, "human_check_unavailable"];
     siteverify.mockRejectedValueOnce(new Error("offline"));

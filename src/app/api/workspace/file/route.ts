@@ -16,7 +16,7 @@ import {
 } from "@/lib/github";
 import { isValidPath } from "@/lib/workspace-paths";
 import { readJson } from "@/lib/read-json";
-import { guardRequest } from "@/lib/request-guard";
+import { guardRequest, refuseOtherWorkspace } from "@/lib/request-guard";
 
 /** The largest file the editor opens is 5 MB; JSON escaping adds to that. */
 const MAX_BODY_BYTES = 12_000_000;
@@ -99,6 +99,9 @@ export async function PUT(request: NextRequest) {
   if (!repo) {
     return NextResponse.json({ error: "no_workspace" }, { status: 409 });
   }
+  // Signed in again a moment ago: this may not be the workspace the tab shows.
+  const otherWorkspace = refuseOtherWorkspace(request, repo);
+  if (otherWorkspace) return otherWorkspace;
 
   const body = (await readJson(request, MAX_BODY_BYTES)) as {
     path?: unknown;

@@ -135,6 +135,10 @@ async function handle(request, response) {
     const id = repo?.files.get(url.searchParams.get("path"));
     return id ? send(200, objects.get(id).toString()) : missing();
   }
+  if (route("/test/repo", "PUT")) {
+    createRepo(body.login, body.repo, body.description);
+    return send(200, {});
+  }
   if (route("/test/ready")) return send(200, {});
 
   // The resources library

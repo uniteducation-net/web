@@ -1,11 +1,10 @@
 // RFC 9116 security.txt, served at /.well-known/security.txt. The reporting
 // policy itself lives in SECURITY.md at the repo root.
 //
-// `Expires` is required. The route is prerendered at build time, so every
-// deploy sets it SECURITY_TXT_VALID_DAYS ahead: an update to the code base
-// renews it. If nothing is deployed for that long, the file lapses, which
-// correctly tells researchers the contacts may be stale. Re-check the
-// contacts with each update.
+// `Expires` is required. The Worker works it out when it first answers the
+// route: always SECURITY_TXT_VALID_DAYS ahead, so the file doesn't lapse by
+// itself when nobody looks after the site. Re-check the contacts with each
+// update.
 
 import { siteUrl } from "@/lib/site";
 

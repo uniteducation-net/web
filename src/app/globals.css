@@ -255,6 +255,15 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* A long address or word breaks instead of pushing the page sideways. */
+    overflow-wrap: break-word;
+  }
+  /* Phones: long German words in headings break where a reader expects it. */
+  @media (width < 48rem) {
+    :is(h1, h2, h3):lang(de) {
+      hyphens: auto;
+      hyphenate-limit-chars: 14 5 5;
+    }
   }
   html {
     @apply font-sans;

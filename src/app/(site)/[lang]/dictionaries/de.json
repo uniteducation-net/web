@@ -79,16 +79,6 @@
     "madeWithPre": "Gemacht mit",
     "madeWithPost": "auf der ganzen Welt.",
     "cookieSettings": "Cookie-Einstellungen",
-    "newsletter": {
-      "heading": "Newsletter",
-      "emailPlaceholder": "E-Mail",
-      "submit": "Abonnieren",
-      "success": "Fast geschafft — bitte bestätigen Sie Ihre Anmeldung über den Link in Ihrem Posteingang.",
-      "error": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
-      "unavailable": "Die Newsletter-Anmeldung ist noch nicht freigeschaltet. Bitte schauen Sie bald wieder vorbei.",
-      "agreePre": "Mit dem Absenden stimmen Sie unserer",
-      "agreePost": " zu."
-    },
     "legalLabel": "Rechtliches"
   },
   "cookieBanner": {
@@ -164,20 +154,11 @@
     "heading": "Aktuelles",
     "readMore": "Weiterlesen",
     "highlightsHeading": "Highlights",
-    "latestHeading": "Neueste Beiträge",
+    "latestHeading": "Alle Beiträge",
     "latestDescription": "Neuigkeiten, Rückblicke und Notizen vom UnitEd-Team.",
-    "newsletter": {
-      "label": "Newsletter",
-      "heading": "Bleiben Sie auf dem Laufenden",
-      "description": "Neue Unterrichtsmaterialien, Projektneuigkeiten und Geschichten aus der Community — einmal im Monat direkt in Ihrem Posteingang.",
-      "emailPlaceholder": "E-Mail",
-      "subscribe": "Abonnieren",
-      "success": "Fast geschafft — bitte bestätigen Sie Ihre Anmeldung über den Link in Ihrem Posteingang.",
-      "error": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
-      "unavailable": "Die Newsletter-Anmeldung ist noch nicht freigeschaltet. Bitte schauen Sie bald wieder vorbei.",
-      "disclaimer": "Jederzeit mit einem Klick abbestellbar.",
-      "postsLabel": "Neueste Beiträge",
-      "allPostsLabel": "Alle"
+    "recent": {
+      "label": "Neueste Beiträge",
+      "all": "Alle"
     },
     "onThisPage": "Auf dieser Seite",
     "shareArticle": "Artikel teilen",
@@ -188,7 +169,7 @@
     "publishedOn": "am"
   },
   "homeHero": {
-    "heading": "Kostenlose Fortbildungsmaterialien für Lehrkräfte",
+    "heading": "Kostenlose Fortbildungs\u00admaterialien für Lehrkräfte",
     "subtitle": "Helfen Sie uns, den weltweiten Mangel an qualifizierten Lehrkräften zu bekämpfen und die vorhandenen mit neuester Technik zu stärken.",
     "forTeachers": "Für Lehrkräfte",
     "getInvolved": "Mitmachen",
@@ -231,7 +212,7 @@
   "aboutHero": {
     "metaTitle": "Über uns",
     "metaDescription": "Was UnitEd aufbaut und warum es wichtig ist: kostenlose Fortbildungsmaterialien für alle Lehrkräfte, wo immer sie unterrichten.",
-    "heading": "Kostenlose Fortbildungsmaterialien für Lehrkräfte",
+    "heading": "Kostenlose Fortbildungs\u00admaterialien für Lehrkräfte",
     "subtitle": "Helfen Sie uns, den weltweiten Mangel an qualifizierten Lehrkräften zu bekämpfen und die vorhandenen mit neuester Technik zu stärken.",
     "seeTheProject": "Zum Projekt"
   },

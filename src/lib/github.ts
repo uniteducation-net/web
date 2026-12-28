@@ -5,9 +5,9 @@
 //     retroactive permission grant — 99-known-issues #11).
 //   - Installation token (minted on demand, 1h) → all steady-state repo ops
 //     (tree, read, write, commit) AND the PRIMARY repo-creation path:
-//     POST /repos/{template}/generate accepts installation tokens (Contents
-//     suffices) when creating in the installation's own account from a public
-//     template — no user-token permission upgrades, ever.
+//     POST /repos/{template}/generate accepts installation tokens when
+//     creating in the installation's own account from a public template.
+//     Both paths need the app's "Repository creation" (write) permission.
 // Plan: docs/plans/icm-workspace-plan/03-github-api.md
 
 // Server-only module — never import from client components.
@@ -154,14 +154,21 @@ let cachedApp: App | null = null;
 
 /**
  * The key as GitHub hands it out (a .pem file), as it is or base64-encoded on
- * one line. GitHub writes the older PKCS#1 form, the Workers runtime only
- * signs with PKCS#8, so it is converted here.
+ * one line. Line breaks lost or changed while pasting are put back. GitHub
+ * writes the older PKCS#1 form, the Workers runtime only signs with PKCS#8, so
+ * it is converted here. Exported for unit tests.
  */
-function appPrivateKey(value: string): string {
+export function appPrivateKey(value: string): string {
   const pem = value.includes("-----BEGIN")
     ? value.replaceAll("\\n", "\n")
     : Buffer.from(value, "base64").toString("utf8");
-  return createPrivateKey(pem)
+  const [, label, body] =
+    /-----BEGIN ([A-Z ]+)-----([^-]+)-----END/.exec(pem) ?? [];
+  if (!body) throw new Error("GITHUB_APP_PRIVATE_KEY is not a .pem key.");
+  const lines = body.replace(/\s+/g, "").match(/.{1,64}/g) ?? [];
+  return createPrivateKey(
+    [`-----BEGIN ${label}-----`, ...lines, `-----END ${label}-----`].join("\n"),
+  )
     .export({ type: "pkcs8", format: "pem" })
     .toString();
 }
@@ -234,17 +241,16 @@ const MAX_NAME_ATTEMPTS = 5;
 
 /** Optional "owner/repo" of a PUBLIC, nearly-empty template repo used purely
  *  as a creation vehicle: POST /repos/{t_owner}/{t_repo}/generate accepts
- *  INSTALLATION tokens (Contents:read suffices per GitHub's permissions
- *  reference) when creating in the installation's own account — unlike
- *  POST /user/repos, which needs the user token AND retroactive permission
- *  grants (99 #11). The template's lone README is replaced by provisioning's
- *  Start-Here commit; no placeholder/content machinery is reintroduced
- *  (99 #5 stays resolved). Exported for unit tests. */
+ *  INSTALLATION tokens when creating in the installation's own account —
+ *  unlike POST /user/repos, which needs the user token (99 #11). Both need
+ *  the app's "Repository creation" (write) permission. The template's lone
+ *  README is replaced by provisioning's Start-Here commit; no
+ *  placeholder/content machinery is reintroduced (99 #5 stays resolved). Exported for unit tests. */
 export function parseWorkspaceTemplateEnv(
   raw: string | undefined = process.env.GITHUB_WORKSPACE_TEMPLATE,
 ): { owner: string; repo: string } | null {
   if (!raw) return null;
-  const parts = raw.split("/");
+  const parts = raw.trim().split("/");
   if (parts.length !== 2) return null;
   const [owner, repo] = parts;
   return owner && repo ? { owner, repo } : null;
@@ -342,10 +348,9 @@ async function createWorkspaceRepoFromTemplate(
 
 /**
  * Create the teacher's private workspace repo. PRIMARY: template-generate
- * with the installation token (above) — every existing installation can
- * create repos with zero permission upgrades. FALLBACK (unchanged): the
- * USER token (creating via POST /user/repos in a personal account requires
- * user auth). No template content is personalized: the repo starts nearly
+ * with the installation token (above). FALLBACK, also when no template is
+ * set: the USER token (creating via POST /user/repos in a personal account
+ * requires user auth). No template content is personalized: the repo starts nearly
  * empty — provisioning (07) seeds 00-Profile/ and 01-Start Here/ itself.
  * On a 422 name collision, retries as `<repoName>-2`, `-3`, …
  * Persists the result into the session's `repo` field — it becomes the
@@ -422,7 +427,14 @@ export async function createWorkspaceRepo(
  */
 export async function listAccessibleRepos(
   installationId: number,
-): Promise<{ owner: string; name: string; description: string | null }[]> {
+): Promise<
+  {
+    owner: string;
+    name: string;
+    description: string | null;
+    archived: boolean;
+  }[]
+> {
   const octokit = await getInstallationOctokit(installationId);
   const repositories = await withGitHubGuard(() =>
     octokit.paginate(octokit.rest.apps.listReposAccessibleToInstallation, {
@@ -433,6 +445,7 @@ export async function listAccessibleRepos(
     owner: r.owner.login,
     name: r.name,
     description: r.description ?? null,
+    archived: r.archived ?? false,
   }));
 }
 
@@ -475,6 +488,25 @@ async function stripInstallationFromSession(): Promise<void> {
   }
 }
 
+/** The current name and the one an earlier version gave. Case-sensitive. */
+const WORKSPACE_NAME_PREFIXES = [WORKSPACE_REPO_NAME, "united-workspace"];
+
+/** Ours by its description. One that still has our name comes first; a teacher
+ *  may have renamed it. An archived one can't be written to. Exported for unit
+ *  tests. */
+export function pickWorkspace<
+  T extends { name: string; description: string | null; archived: boolean },
+>(repos: T[]): T | undefined {
+  const ours = repos.filter(
+    (r) => r.description === WORKSPACE_DESCRIPTION && !r.archived,
+  );
+  return (
+    ours.find((r) =>
+      WORKSPACE_NAME_PREFIXES.some((prefix) => r.name.startsWith(prefix)),
+    ) ?? ours[0]
+  );
+}
+
 /**
  * Detect a returning user without a database — their GitHub account is the
  * user store. Primary: verify the session's `repo` still exists (one cheap
@@ -514,14 +546,8 @@ export async function findExistingWorkspace(
       }
     }
 
-    // Prefix scan is case-sensitive: match the current name and the legacy
-    // pre-rename one so a repo created by an earlier deploy is still found.
-    const NAME_PREFIXES = [WORKSPACE_REPO_NAME, "united-workspace"];
-    const repos = await listAccessibleRepos(session.installationId);
-    const match = repos.find(
-      (r) =>
-        NAME_PREFIXES.some((prefix) => r.name.startsWith(prefix)) &&
-        r.description === WORKSPACE_DESCRIPTION,
+    const match = pickWorkspace(
+      await listAccessibleRepos(session.installationId),
     );
     if (!match) return null;
     const repo: SessionRepo = { owner: match.owner, name: match.name };

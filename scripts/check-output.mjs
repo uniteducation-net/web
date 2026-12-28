@@ -19,6 +19,7 @@ const FORBIDDEN = [
   ["workers.dev address", /[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev/],
   ["Access address", /[a-z0-9-]+\.cloudflareaccess\.com/],
   ["ImageKit", /ik\.imagekit\.io/],
+  ["Acumbamail", /acumbamail/i],
   ["Vercel", /_vercel\/|vercel\.app\b|vercel-insights/],
   ["end-to-end test build", /localhost:4010|ai-stub/],
   ["local settings", /SESSION_SECRET=/],

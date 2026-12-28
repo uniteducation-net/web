@@ -34,6 +34,10 @@ export const COOKIE_OPTIONS = {
   path: "/",
 } as const;
 
+/** Left in browsers by the site before December 2026. They run out by January
+ *  2027 and aren't read any more; signing out removes them earlier. */
+const FORMER_COOKIES = ["session", "oauth_state", "auth_next", "fu"];
+
 /** Browsers only accept the removal of a `__Host-` cookie with the same
  *  attributes it was set with. */
 export const EXPIRED_COOKIE = { ...COOKIE_OPTIONS, maxAge: 0 } as const;
@@ -145,7 +149,9 @@ export async function signOut({ everywhere = false } = {}): Promise<void> {
     const registry = await registryOf(session.user.login);
     await (everywhere ? registry.closeAll() : registry.close(session.sid));
   }
-  (await cookies()).set(SESSION_COOKIE, "", EXPIRED_COOKIE);
+  const jar = await cookies();
+  jar.set(SESSION_COOKIE, "", EXPIRED_COOKIE);
+  for (const name of FORMER_COOKIES) jar.set(name, "", EXPIRED_COOKIE);
 }
 
 /** Signing in needs the GitHub App's five values on the Worker. */
@@ -156,7 +162,7 @@ export function isSignInConfigured(): boolean {
     "GITHUB_APP_PRIVATE_KEY",
     "GITHUB_CLIENT_ID",
     "GITHUB_CLIENT_SECRET",
-  ].every((name) => Boolean(process.env[name]));
+  ].every((name) => Boolean(process.env[name]?.trim()));
 }
 
 // ---------------------------------------------------------------------------

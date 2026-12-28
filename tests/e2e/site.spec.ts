@@ -49,6 +49,13 @@ for (const path of [
       ).toBeVisible();
     }
     await checkAccessibility(page);
+    // The narrowest screen WCAG asks for: nothing scrolls sideways.
+    await page.setViewportSize({ width: 320, height: 640 });
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+      )
+      .toBeLessThanOrEqual(0);
   });
 }
 
@@ -163,19 +170,33 @@ test("refusing cookies is one click, and can be changed", async ({
   const cookies = await context.cookies();
   expect(cookies.map(({ name }) => name)).toEqual(["ue_consent"]);
   expect(decodeURIComponent(cookies[0].value)).toBe(
-    '{"v":1,"analytics":false,"external":false,"decided":true}',
+    '{"v":2,"analytics":false,"external":false,"decided":true}',
   );
 });
 
-test("the newsletter says when it isn't open yet", async ({ page }) => {
-  await page.goto("/de/updates");
-  await interactive(page);
-  const form = page.locator("footer form");
-  await form.getByRole("textbox").fill("someone@example.com");
-  await form.getByRole("button", { name: "Abonnieren" }).click();
-  await expect(
-    page.getByText("noch nicht freigeschaltet").first(),
-  ).toBeVisible();
+test("no page offers or mentions a newsletter", async ({ request }) => {
+  for (const path of ["/updates", "/terms/privacy", ""])
+    for (const lang of ["de", "en"]) {
+      const response = await request.get(`/${lang}${path}`);
+      expect(response.status()).toBe(200);
+      expect(await response.text()).not.toMatch(/newsletter|acumbamail/i);
+    }
+});
+
+test("addresses from before the move still answer", async ({ request }) => {
+  for (const [old, type] of [
+    ["/en/opengraph-image-196xyf?b28313a2", "image/png"],
+    ["/de/opengraph-image-196xyf", "image/png"],
+    ["/resources/opengraph-image-1rkqf6", "image/png"],
+    [
+      "/149e9513-01fa-4fb0-aad4-566afd725d1b/2d206a39-8ed7-437e-a3be-862e0f06eea3/a-4-a/c.js",
+      "javascript",
+    ],
+  ]) {
+    const response = await request.get(old);
+    expect(response.status(), old).toBe(200);
+    expect(response.headers()["content-type"]).toContain(type);
+  }
 });
 
 test("only the canonical address may be indexed", async ({ request }) => {
