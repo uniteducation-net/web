@@ -1,5 +1,5 @@
 // Tabs opened before the move to Cloudflare don't say which workspace they
-// show, and a new sign-in starts with the first workspace it finds. Can go
+// show, and signing in again or another tab may have picked another one. Can go
 // together with the folder public/149e9513-… (README, "Before the site goes
 // live").
 
@@ -21,12 +21,13 @@ export async function refuseUnnamedWorkspace(
   repo: SessionRepo,
   file?: { path: string; sha: unknown },
 ): Promise<Response | null> {
-  if (!repo.found || request.headers.has(WORKSPACE_HEADER)) return null;
+  if (request.headers.has(WORKSPACE_HEADER)) return null;
   const repos = (await listAccessibleRepos(installationId)).filter(
     (r) => !r.archived,
   );
   if (repos.length < 2) return null;
   if (repos.filter(isWorkspace).length < 2) {
+    // A chat or the assistant: nothing the teacher wrote is replaced.
     if (!file) return null;
     const here = await readFile(
       installationId,

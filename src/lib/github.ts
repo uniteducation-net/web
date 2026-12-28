@@ -332,8 +332,13 @@ async function createWorkspaceRepoFromTemplate(
       if (fresh) await setSession({ ...fresh, repo });
       return repo;
     } catch (err) {
-      // Name already taken → try the next suffix.
-      if (isRequestError(err, 422)) continue;
+      // Name already taken: by our own workspace, if an earlier attempt was
+      // cut off, otherwise try the next suffix.
+      if (isRequestError(err, 422)) {
+        const ours = await findExistingWorkspace(session);
+        if (ours) return ours;
+        continue;
+      }
       if (err instanceof GitHubRateLimitError) throw err;
       // 403 (suspended/select-repos edge), 404 (template renamed/private),
       // 5xx, network → the user-token fallback behaves exactly as before.
@@ -399,8 +404,13 @@ export async function createWorkspaceRepo(
       if (fresh) await setSession({ ...fresh, repo });
       return repo;
     } catch (err) {
-      // Name already taken → try the next suffix.
-      if (isRequestError(err, 422)) continue;
+      // Name already taken: by our own workspace, if an earlier attempt was
+      // cut off, otherwise try the next suffix.
+      if (isRequestError(err, 422)) {
+        const ours = await findExistingWorkspace(session);
+        if (ours) return ours;
+        continue;
+      }
       // The user token predates a permission grant (99-known-issues #11) —
       // the 403 is permanent until the teacher re-authorizes. Map to a typed
       // error so the route answers with a reconnect CTA instead of a 500.
@@ -560,11 +570,7 @@ export async function findExistingWorkspace(
       await listAccessibleRepos(session.installationId),
     );
     if (!match) return null;
-    const repo: SessionRepo = {
-      owner: match.owner,
-      name: match.name,
-      found: true,
-    };
+    const repo: SessionRepo = { owner: match.owner, name: match.name };
 
     // Persist the rediscovered binding. Re-read first so a concurrent token
     // rotation is never resurrected; swallow failures — during Server

@@ -13,7 +13,7 @@ const PIXEL =
 /** GitHub's contents API leaves larger files empty. */
 const CONTENTS_LIMIT = 1_000_000;
 
-/** login → { id, installed, copying, repos: Map<name, { description, files, head }> } */
+/** login → { id, installed, copying, unlisted, repos: Map<name, { description, files, head }> } */
 const accounts = new Map();
 const codes = new Map(); // code → login
 const tokens = new Map(); // user token → login
@@ -31,7 +31,8 @@ function account(login) {
 }
 
 function blob(bytes) {
-  const id = sha(bytes);
+  // Like git: the workspace compares these with its own.
+  const id = sha(Buffer.concat([Buffer.from(`blob ${bytes.length}\0`), bytes]));
   objects.set(id, bytes);
   return id;
 }
@@ -140,7 +141,8 @@ async function handle(request, response) {
     return send(200, {});
   }
   // copying: how many milliseconds the template's files arrive after the new
-  // repo does, or "refused".
+  // repo does, or "refused". unlisted: true hides the repos from the list until
+  // one of their names is asked for.
   if (route("/test/account", "PUT")) {
     Object.assign(account(body.login), body.set);
     return send(200, {});
@@ -239,7 +241,8 @@ async function handle(request, response) {
   const owner = installationTokens.get(token);
   if (!owner) return send(401, { message: "Bad credentials" });
   if (route("/api/installation/repositories")) {
-    const repositories = [...account(owner).repos.values()].map((repo) => ({
+    const { repos, unlisted } = account(owner);
+    const repositories = (unlisted ? [] : [...repos.values()]).map((repo) => ({
       name: repo.name,
       description: repo.description,
       owner: { login: owner },
@@ -249,7 +252,10 @@ async function handle(request, response) {
   if (route("/api/repos/united-test/template/generate", "POST")) {
     const it = account(owner);
     if (body.owner !== owner || it.copying === "refused") return missing();
-    if (it.repos.has(body.name)) return send(422, { message: "name exists" });
+    if (it.repos.has(body.name)) {
+      it.unlisted = false;
+      return send(422, { message: "name exists" });
+    }
     const repo = createRepo(owner, body.name, body.description);
     if (it.copying) {
       const files = repo.files;

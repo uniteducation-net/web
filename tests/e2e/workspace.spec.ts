@@ -482,6 +482,58 @@ test("a template draft stays when the teacher already has a workspace", async ({
   await expect(page.getByRole("heading", { name: "Assistant" })).toBeVisible();
 });
 
+test("sending the same draft twice is fine, a different one is not saved", async ({
+  page,
+}) => {
+  const login = newLogin();
+  await signIn(page, login);
+  const create = (profile: string) =>
+    page.evaluate(async (profile) => {
+      const answer = await fetch("/api/workspace/create", {
+        method: "POST",
+        headers: { "X-Turnstile-Token": "test-token" },
+        body: JSON.stringify({
+          profile: {
+            name: null,
+            ageGroup: null,
+            workedWithChildren: null,
+            background: null,
+            teachingWhatWhere: null,
+            schedule: null,
+          },
+          files: [
+            { path: "00-Profile/profile.md", content: profile },
+            { path: "01-Start Here/Start Here.md", content: "# Grüße" },
+            { path: "02-Step 1 - Goals/Goals.md", content: "# Goals" },
+          ],
+        }),
+      });
+      return [
+        answer.status,
+        ((await answer.json()) as { error?: string }).error,
+      ];
+    }, profile);
+  expect(await create("# Me")).toEqual([200, undefined]);
+  expect(await create("# Me")).toEqual([200, undefined]);
+  expect(await create("# Someone else")).toEqual([409, "workspace_exists"]);
+  expect(await github.readFile(login, "00-Profile/profile.md")).toBe("# Me");
+});
+
+test("a workspace from a cut-off attempt is used, not doubled", async ({
+  page,
+}) => {
+  const login = newLogin();
+  await signIn(page, login);
+  await github.addRepo(login, "UnitEd-Workspace", "My UnitEd Workspace");
+  await github.setAccount(login, { unlisted: true });
+  await page.getByRole("button", { name: "Go to workspace" }).click();
+  await page.waitForURL("**/workspace");
+  expect(await github.readFile(login, "00-Profile/profile.md")).not.toBeNull();
+  expect(
+    await github.readFile(login, "README.md", "UnitEd-Workspace-2"),
+  ).toBeNull();
+});
+
 test("a tab that doesn't name its workspace only writes where it is sure", async ({
   page,
 }) => {

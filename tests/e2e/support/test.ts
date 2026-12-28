@@ -79,8 +79,10 @@ export const github = {
       { name: "fake_login", value: login, domain: "localhost", path: "/" },
     ]),
   /** See /test/account in fake-github.mjs. */
-  setAccount: (login: string, set: { copying: number | "refused" }) =>
-    control("PUT", "account", { login, set }),
+  setAccount: (
+    login: string,
+    set: { copying?: number | "refused"; unlisted?: boolean },
+  ) => control("PUT", "account", { login, set }),
   addRepo: (login: string, repo: string, description: string) =>
     control("PUT", "repo", { login, repo, description }),
   putFile: (

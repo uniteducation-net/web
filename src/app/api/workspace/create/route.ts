@@ -193,7 +193,7 @@ export const POST = keepRunning(async (req: Request) => {
         {
           error: "workspace_not_ready",
           message:
-            "GitHub is still setting up your workspace — please wait a moment, then press the button again.",
+            "GitHub is still setting up your workspace. Please stay on this page, wait a moment, then press the button again.",
         },
         { status: 503 },
       );
@@ -338,7 +338,7 @@ export const POST = keepRunning(async (req: Request) => {
         {
           error: "workspace_exists",
           message:
-            "You already have a workspace, so this draft wasn't added to it. The draft is still in this browser.",
+            "You already have a workspace, and what is in it stays as it is. This draft is still in this browser.",
         },
         { status: 409 },
       );

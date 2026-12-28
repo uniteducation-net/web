@@ -112,7 +112,7 @@ async function checkHuman(
     return refuse(
       403,
       "human_check_required",
-      "Please reload this page, then try again. Your draft is kept.",
+      "Please save anything you typed, reload this page, then try again. Your draft is kept.",
     );
   }
 

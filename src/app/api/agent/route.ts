@@ -33,6 +33,7 @@ import {
 } from "@/lib/agent";
 import type { AgentUIMessage } from "@/components/workspace/agent-chat";
 import { readJson } from "@/lib/read-json";
+import { logError } from "@/lib/log";
 import { guardRequest } from "@/lib/request-guard";
 import { refuseUnnamedWorkspace } from "@/lib/unnamed-workspace";
 import { reportEmptyAnswer } from "@/lib/empty-answer";
@@ -81,7 +82,14 @@ export async function POST(req: Request) {
   });
   if (refused) return refused;
   const { installationId, repo } = session;
-  const unnamed = await refuseUnnamedWorkspace(req, installationId, repo);
+  const unnamed = await refuseUnnamedWorkspace(
+    req,
+    installationId,
+    repo,
+  ).catch((error) => {
+    logError("agent workspace check failed", error);
+    return refuse(503, "github_unavailable", "GitHub isn't answering right now — please try again in a moment.");
+  });
   if (unnamed) return unnamed;
 
   // Sessions with their own key spend their own money; only the free tier
