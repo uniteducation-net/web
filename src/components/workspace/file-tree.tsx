@@ -8,14 +8,10 @@
 // Plan: docs/plans/icm-workspace-plan/09-file-tree.md
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { ChevronRight, FileImage, FileText, Folder } from "lucide-react";
+import { GitHubConnectButton } from "@/components/github-connect-button";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  authStartUrl,
-  fetchAuthStatus,
-  openAuthPopup,
-} from "@/lib/auth-popup";
+import { fetchAuthStatus, openAuthPopup } from "@/lib/auth-popup";
 import { reopenShownWorkspace } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
@@ -77,7 +73,7 @@ interface FileTreeProps {
   /** Bump to close every open folder at once (the "Files" row's button). */
   collapseSignal?: number;
   /** Template mode (17): render these paths instead of fetching the repo
-   *  tree. When set, the fetch effect (and its 401 redirect) never runs. */
+   *  tree. When set, the fetch effect (and its login window) never runs. */
   files?: string[];
   /** Extra folders to show even with no files inside (the template's empty
    *  step placeholder). Merged into the tree as folder nodes. */
@@ -97,7 +93,8 @@ export function FileTree({
   // null = loading (skeleton); the previous tree is kept during a refresh.
   const [paths, setPaths] = useState<string[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const router = useRouter();
+  const [loggedOut, setLoggedOut] = useState(false);
+  const [logins, setLogins] = useState(0);
 
   useEffect(() => {
     if (files !== undefined) return; // template mode — no repo to fetch
@@ -106,25 +103,17 @@ export function FileTree({
       try {
         const res = await fetch("/api/workspace/tree", { cache: "no-store" });
         if (res.status === 401) {
-          // Expired session: reconnect in the small window (lib/auth-popup.ts)
-          // — the workspace never navigates away. Mount-time calls usually
-          // lack user activation, so most browsers block the popup → the old
-          // full-page redirect is the fallback. One reconnect attempt, then
-          // we stop looping.
-          if (reconnected) {
-            router.replace(authStartUrl("/workspace"));
-            return;
-          }
-          const outcome = await openAuthPopup();
-          if (outcome === "blocked") {
-            router.replace(authStartUrl("/workspace"));
-            return; // skeleton stays up until the redirect lands
-          }
-          const status = await fetchAuthStatus();
-          if (status.authenticated && (await reopenShownWorkspace())) {
+          // Asks once in the small window (lib/auth-popup.ts). Without an
+          // answer the page stays: leaving it would lose the chat.
+          if (
+            !reconnected &&
+            (await openAuthPopup()) !== "blocked" &&
+            (await fetchAuthStatus()).authenticated &&
+            (await reopenShownWorkspace())
+          ) {
             return loadTree(true);
           }
-          router.replace(authStartUrl("/workspace"));
+          if (!cancelled) setLoggedOut(true);
           return;
         }
         if (!res.ok) throw new Error(`tree fetch failed: ${res.status}`);
@@ -132,18 +121,40 @@ export function FileTree({
         if (!cancelled) {
           setPaths(entries.map((e) => e.path));
           setFailed(false);
+          setLoggedOut(false);
         }
       } catch {
-        if (!cancelled) setFailed(true);
+        if (cancelled) return;
+        setFailed(true);
+        setLoggedOut(false);
       }
     };
     void loadTree();
     return () => {
       cancelled = true;
     };
-  }, [refreshKey, router, files]);
+  }, [refreshKey, logins, files]);
 
   if (files === undefined) {
+    if (loggedOut) {
+      return (
+        <p className="px-3 py-2 text-sm text-muted-foreground">
+          You&apos;ve been logged out.{" "}
+          <GitHubConnectButton
+            inline
+            next="/workspace"
+            onConnected={() =>
+              void reopenShownWorkspace()
+                .catch(() => false)
+                .then(() => setLogins((n) => n + 1))
+            }
+          >
+            Log in again
+          </GitHubConnectButton>
+        </p>
+      );
+    }
+
     if (paths === null && !failed) {
       return (
         <div className="flex flex-col gap-2 p-4" aria-hidden>

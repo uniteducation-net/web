@@ -153,6 +153,7 @@ export function WorkspaceEditor({
     file,
     failed,
     failedReason,
+    loggedOut,
     loading,
     refreshing,
     justUpdated,
@@ -365,6 +366,7 @@ export function WorkspaceEditor({
           onRetry={refresh}
           githubUrl={githubUrl}
           reason={failedReason}
+          loggedOut={loggedOut}
         />
       ) : file ? (
         // key={path} remounts per file — no cross-file state bleed, and the

@@ -6,7 +6,7 @@
 // markdown files are editable, not just previewed.
 // Plan: docs/plans/icm-workspace-plan/15-markdown-editor.md
 
-import { ExternalLink, FileWarning, RotateCcw } from "lucide-react";
+import { ExternalLink, FileWarning, LogIn, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -32,11 +32,29 @@ export function EditorErrorCard({
   onRetry,
   githubUrl,
   reason,
+  loggedOut,
 }: {
   onRetry(): void;
   reason?: string;
+  loggedOut?: boolean;
   githubUrl?: string;
 }) {
+  if (loggedOut) {
+    return (
+      <CenteredCard>
+        <LogIn className="size-8 text-muted-foreground" />
+        <p className="font-heading text-sm font-medium">
+          You&apos;ve been logged out
+        </p>
+        <p className="text-sm text-muted-foreground">
+          Log in again to open this file.
+        </p>
+        <Button size="sm" onClick={onRetry}>
+          Log in again
+        </Button>
+      </CenteredCard>
+    );
+  }
   return (
     <CenteredCard>
       <FileWarning className="size-8 text-muted-foreground" />

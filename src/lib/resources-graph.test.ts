@@ -2,6 +2,7 @@ import { gzipSync } from "node:zlib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { env } from "cloudflare:workers";
 import { refreshResources } from "../worker/refresh-resources";
+import { linkOf } from "./resources-graph";
 import { readMarkdownArchive } from "./tarball";
 
 /** One ustar entry. */
@@ -33,6 +34,18 @@ const stream = (bytes: Uint8Array) =>
       controller.close();
     },
   });
+
+describe("linkOf", () => {
+  it("reads the address a file describes", () => {
+    const file = (url: string) => `---\ntype: link\nurl: ${url}\n---\n# Title`;
+    expect(linkOf(file("https://example.org/a"))?.href).toBe(
+      "https://example.org/a",
+    );
+    expect(linkOf(file("javascript:alert(1)"))).toBeNull();
+    expect(linkOf(file(""))).toBeNull();
+    expect(linkOf("# Title\n\nurl: https://example.org/a")).toBeNull();
+  });
+});
 
 describe("readMarkdownArchive", () => {
   it("keeps markdown only and strips the top folder", async () => {

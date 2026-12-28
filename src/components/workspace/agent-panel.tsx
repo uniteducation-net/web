@@ -49,7 +49,13 @@ import {
   Suggestions,
 } from "@/components/ai-elements/suggestion";
 import { Button } from "@/components/ui/button";
-import { chatFetch, postJson } from "@/lib/api-client";
+import { GitHubConnectButton } from "@/components/github-connect-button";
+import {
+  chatFetch,
+  LoggedOut,
+  postJson,
+  reopenShownWorkspace,
+} from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import {
   AGENT_SUGGESTIONS,
@@ -71,7 +77,7 @@ interface AgentPanelProps {
   className?: string;
 }
 
-type SaveStatus = "idle" | "saving" | "saved" | "failed";
+type SaveStatus = "idle" | "saving" | "saved" | "failed" | "logged-out";
 
 /**
  * Subtle inline tool-activity rows (11 step 8) — teachers see the agent
@@ -165,7 +171,7 @@ export function AgentPanel({
     onFilesChangedRef.current = onFilesChanged;
   }, [onFilesChanged]);
 
-  const { messages, setMessages, sendMessage, status, error } =
+  const { messages, setMessages, sendMessage, regenerate, clearError, status, error } =
     useChat<AgentUIMessage>({
       transport,
       messages: initialMessages as AgentUIMessage[] | undefined,
@@ -193,6 +199,7 @@ export function AgentPanel({
 
   const newChat = () => {
     setMessages([]);
+    clearError();
     setSaveStatus("idle");
   };
 
@@ -205,6 +212,7 @@ export function AgentPanel({
         messages,
         localTime: localTime(),
       });
+      if (res.status === 401) return setSaveStatus("logged-out");
       if (!res.ok) throw new Error(`save-chat failed: ${res.status}`);
       setSaveStatus("saved");
       // The new transcript file should appear in the tree (09) right away.
@@ -212,6 +220,18 @@ export function AgentPanel({
     } catch {
       setSaveStatus("failed");
     }
+  };
+
+  const unanswered = status === "error" && error instanceof LoggedOut;
+  const loggedOut = saveStatus === "logged-out" || unanswered;
+  const [reopenFailed, setReopenFailed] = useState(false);
+  /** Logged in again: picks up what was refused, in the same workspace. */
+  const resume = async () => {
+    const reopened = await reopenShownWorkspace().catch(() => false);
+    setReopenFailed(!reopened);
+    if (!reopened) return;
+    if (saveStatus === "logged-out") await saveChat();
+    if (unanswered) await regenerate();
   };
 
   // 16 — the editor's "Open my next step" button bumped the nonce: persist
@@ -345,11 +365,26 @@ export function AgentPanel({
             ))}
           </Suggestions>
         )}
-        {status === "error" && (
-          <p className="pb-2 text-center text-xs text-destructive">
-            {error?.message ||
-              "Something went wrong — please try sending that again."}
+        {loggedOut ? (
+          <p className="pb-2 text-center text-xs">
+            {reopenFailed
+              ? "Couldn't open this workspace again — please try once more."
+              : "You've been logged out. Your chat is still here. If you use your own AI key, it has to be added again in Settings."}{" "}
+            <GitHubConnectButton
+              inline
+              next="/workspace"
+              onConnected={() => void resume()}
+            >
+              Log in again
+            </GitHubConnectButton>
           </p>
+        ) : (
+          status === "error" && (
+            <p className="pb-2 text-center text-xs text-destructive">
+              {error?.message ||
+                "Something went wrong — please try sending that again."}
+            </p>
+          )
         )}
         <PromptInput onSubmit={handleSubmit}>
           <PromptInputBody>

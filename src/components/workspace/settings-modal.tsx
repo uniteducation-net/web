@@ -47,7 +47,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { postJson } from "@/lib/api-client";
+import { LoggedOut, postJson } from "@/lib/api-client";
 
 /** sessionStorage key for the PKCE verifier across the OpenRouter bounce —
  *  read by the workspace shell when the flow lands back on /workspace?code=… */
@@ -82,6 +82,9 @@ interface SettingsModalProps {
    *  from the guard down (router.refresh) and re-fetch tree + preview. */
   onRepoChanged?: () => void;
 }
+
+const sentenceFor = (error: unknown, otherwise: string): string =>
+  error instanceof LoggedOut ? error.message : otherwise;
 
 function initials(user: SessionUser): string {
   const source = user.name ?? user.login;
@@ -183,6 +186,7 @@ export function SettingsModal({
     (async () => {
       try {
         const res = await fetch("/api/settings", { cache: "no-store" });
+        if (res.status === 401) throw new LoggedOut();
         if (!res.ok) throw new Error(`settings load failed: ${res.status}`);
         const next = (await res.json()) as SettingsData;
         if (cancelled) return;
@@ -190,8 +194,9 @@ export function SettingsModal({
         setSelected(next.provider);
         setByokProvider(next.byokProvider ?? "openai");
         setError(null);
-      } catch {
-        if (!cancelled) setError("Couldn't load settings — try reopening.");
+      } catch (error) {
+        if (cancelled) return;
+        setError(sentenceFor(error, "Couldn't load settings — try reopening."));
       }
     })();
     return () => {
@@ -207,12 +212,13 @@ export function SettingsModal({
     setError(null);
     try {
       const res = await postJson("/api/settings", body);
+      if (res.status === 401) throw new LoggedOut();
       if (!res.ok) throw new Error(`settings save failed: ${res.status}`);
       const next = (await res.json()) as SettingsData;
       setData(next);
       return next;
-    } catch {
-      setError("Couldn't save — please try again.");
+    } catch (error) {
+      setError(sentenceFor(error, "Couldn't save — please try again."));
       return null;
     } finally {
       setBusy(false);
@@ -262,6 +268,7 @@ export function SettingsModal({
     setReposError(null);
     try {
       const res = await fetch("/api/settings/repos", { cache: "no-store" });
+      if (res.status === 401) throw new LoggedOut();
       if (!res.ok) throw new Error(`repos load failed: ${res.status}`);
       const body = (await res.json()) as {
         repos: RepoEntry[];
@@ -269,8 +276,10 @@ export function SettingsModal({
       };
       setRepos(body.repos);
       setInstallationUrl(body.installationUrl);
-    } catch {
-      setReposError("Couldn't load your repositories — try again.");
+    } catch (error) {
+      setReposError(
+        sentenceFor(error, "Couldn't load your repositories — try again."),
+      );
     }
   }
 

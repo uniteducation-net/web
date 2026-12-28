@@ -47,7 +47,7 @@ export function TemplateBanner({
       >
         <p className="min-w-0 text-xs text-muted-foreground">
           {authState === "has-repo"
-            ? "You already have a workspace — this draft stays in this browser."
+            ? "You already have a workspace — this draft stays in this browser until you log out."
             : "This template is a local draft — it lives only in this browser."}
         </p>
         {authState === "anonymous" &&

@@ -72,7 +72,13 @@ export type ResourcesSnapshotState =
   | { status: "unavailable" };
 
 export type ResourceDocumentResult =
-  | { status: "ready"; meta: ResourceDocMeta; content: string }
+  | {
+      status: "ready";
+      meta: ResourceDocMeta;
+      content: string;
+      /** Where the material itself is, for files that describe a link. */
+      link: URL | null;
+    }
   | { status: "missing" }
   | { status: "unavailable" };
 
@@ -274,6 +280,13 @@ export async function getResourcesSnapshot(): Promise<ResourcesSnapshotState> {
     : { status: "ready", data: snapshot.data };
 }
 
+/** The address in the header of a file. Exported for unit tests. */
+export function linkOf(raw: string): URL | null {
+  const value = FRONTMATTER_RE.exec(raw)?.[1].match(/^url:[ \t]*(\S+)/m)?.[1];
+  const link = value ? URL.parse(value) : null;
+  return link && /^https?:$/.test(link.protocol) ? link : null;
+}
+
 /**
  * One document for the /resources/all/[...path] reader, from the shared
  * snapshot. "missing" (→ 404) is distinguished from "unavailable" (→ notice)
@@ -288,10 +301,11 @@ export async function getResourceDocument(
   if (!meta) return { status: "missing" };
   // Reader-oriented body: frontmatter is metadata, and the leading `# Title`
   // already renders as the page's styled h1 (meta.title) — strip both.
-  const body = snapshot.contents[path]
+  const raw = snapshot.contents[path];
+  const body = raw
     .replace(FRONTMATTER_RE, "")
     .replace(/^(\s*)# [^\n]*(\n|$)/, "$1");
-  return { status: "ready", meta, content: body };
+  return { status: "ready", meta, content: body, link: linkOf(raw) };
 }
 
 /**

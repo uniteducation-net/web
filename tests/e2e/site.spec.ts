@@ -8,6 +8,7 @@ const PATHS = [
   "/get-involved",
   "/get-involved/donate",
   "/get-involved/membership",
+  "/get-involved/membership/join",
   "/get-involved/partner",
   "/get-involved/share-knowledge",
   "/get-involved/volunteer",

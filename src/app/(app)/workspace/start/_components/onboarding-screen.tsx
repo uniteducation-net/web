@@ -75,6 +75,8 @@ interface OnboardingScreenProps {
   /** Present when authenticated — shown in place of the login button so the
       teacher can see which GitHub account they're pairing. */
   user?: SessionUser;
+  /** Signed in before, now logged out: greet them and ask them to log in. */
+  returning: boolean;
   /** False while the server has no GitHub App: say so instead of offering a
    *  button that can't work. */
   signInReady: boolean;
@@ -83,6 +85,7 @@ interface OnboardingScreenProps {
 export function OnboardingScreen({
   authenticated,
   user,
+  returning,
   signInReady,
 }: OnboardingScreenProps) {
   const router = useRouter();
@@ -274,6 +277,20 @@ export function OnboardingScreen({
     }
   };
 
+  const logIn = (
+    <GitHubConnectButton
+      next="/workspace/start"
+      showHelper
+      onConnected={() => router.refresh()}
+      onAborted={() =>
+        setConnectNote("Nothing changed — try again when you're ready.")
+      }
+      variant={returning ? "default" : "outline"}
+    >
+      {returning ? "Log in again" : "Log in to open or save your workspace"}
+    </GitHubConnectButton>
+  );
+
   return (
     <main className="mx-auto flex h-full w-full max-w-2xl flex-col px-4">
       {creating && createStage && <CreateProgress stage={createStage} />}
@@ -304,6 +321,16 @@ export function OnboardingScreen({
         <h1 className="text-sm text-muted-foreground">
           Your personal teaching workspace, built in a 2-minute chat.
         </h1>
+        {returning && signInReady && (
+          <div className="mt-2 flex flex-col items-center gap-3 rounded-md border border-border bg-card p-4 text-sm">
+            <p>
+              Welcome back! Please log in again to open your workspace.
+              Everything in it is still there. If you use your own AI key, add
+              it again in Settings afterwards.
+            </p>
+            {logIn}
+          </div>
+        )}
       </header>
 
       {/* Centered → bottom glide: before the first user message both spacers
@@ -460,17 +487,9 @@ export function OnboardingScreen({
           </div>
         ) : (
           <div className="mt-2 flex flex-col items-center justify-center text-sm text-muted-foreground">
-            {signInReady ? (<GitHubConnectButton
-              next="/workspace/start"
-              showHelper
-              onConnected={() => router.refresh()}
-              onAborted={() =>
-                setConnectNote("Nothing changed — try again when you're ready.")
-              }
-              variant="outline"
-            >
-              Log in to open or save your workspace
-            </GitHubConnectButton>) : (
+            {signInReady ? (
+              !returning && logIn
+            ) : (
               <p>
                 Signing in isn&apos;t set up yet. You can already try
                 everything; your work stays in this browser.

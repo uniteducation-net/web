@@ -27,6 +27,7 @@ interface FetchResult {
   failed: boolean;
   /** Why, when there is something useful to say. */
   reason?: string;
+  loggedOut?: boolean;
 }
 
 const reasonOf = (error: unknown) =>
@@ -54,6 +55,7 @@ interface UseEditorFileResult {
   failed: boolean;
   /** Why the file can't be opened, when there is something useful to say. */
   failedReason?: string;
+  loggedOut: boolean;
   loading: boolean;
   refreshing: boolean;
   /** Agent changed the open file while clean — show the toast. */
@@ -99,6 +101,7 @@ export function useEditorFile({
   const file = current?.file ?? null;
   const failed = current?.failed ?? false;
   const failedReason = current?.reason;
+  const loggedOut = current?.loggedOut ?? false;
   const loading = isMarkdown && !current;
 
   // Fetch on path change; on refreshKey bump apply the dirty-aware policy
@@ -151,6 +154,12 @@ export function useEditorFile({
         const data = await api.read(path);
         if (cancelled) return;
         if (data === "unauthorized") {
+          // Stays if they close the login window; logging in loads the file.
+          setResult((prev) =>
+            prev?.path === path
+              ? prev
+              : { path, file: null, failed: true, loggedOut: true },
+          );
           cbRef.current.onUnauthorized();
           return;
         }
@@ -203,7 +212,7 @@ export function useEditorFile({
         if (pathRef.current !== path) return;
         // Keep showing the last good copy — the teacher loses nothing.
         setResult((prev) =>
-          prev && prev.path === path
+          prev?.path === path && prev.file
             ? { ...prev, failed: true }
             : { path, file: null, failed: true, reason: reasonOf(error) },
         );
@@ -247,6 +256,7 @@ export function useEditorFile({
     file,
     failed,
     failedReason,
+    loggedOut,
     loading,
     refreshing,
     justUpdated,

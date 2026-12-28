@@ -21,12 +21,11 @@ const STRINGS = {
 
 interface ErrorViewProps {
   error: Error & { digest?: string };
-  reset: () => void;
 }
 
 /** Shown instead of a page that failed. Error boundaries get no locale, so
  *  it comes from the address. */
-const ErrorView = ({ error, reset }: ErrorViewProps) => {
+const ErrorView = ({ error }: ErrorViewProps) => {
   useEffect(() => {
     console.error("page failed:", error);
   }, [error]);
@@ -47,7 +46,8 @@ const ErrorView = ({ error, reset }: ErrorViewProps) => {
         <p className="text-lead text-muted-foreground">{t.lead}</p>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-3">
-        <Button size="lg" onClick={reset}>
+        {/* Not reset(): it shows the same failed answer of the server again. */}
+        <Button size="lg" onClick={() => window.location.reload()}>
           {t.retry}
         </Button>
         <Button size="lg" variant="outline" asChild>

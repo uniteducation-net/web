@@ -44,7 +44,7 @@ const BankAccountDetails = ({
   return (
     <div
       className={cn(
-        "mx-auto w-full max-w-md rounded-2xl border border-border bg-card p-6 md:p-8",
+        "not-prose mx-auto w-full max-w-md rounded-2xl border border-border bg-card p-6 md:p-8",
         className,
       )}
     >
@@ -61,7 +61,7 @@ const BankAccountDetails = ({
             className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-border py-4 last:border-0 last:pb-0"
           >
             <dt className="text-sm text-muted-foreground">{field.label}</dt>
-            <dd className="col-start-1 mt-1 font-mono wrap-break-word">
+            <dd className="col-start-1 mt-1 font-mono text-sm wrap-break-word sm:text-base">
               {field.value}
             </dd>
             <dd className="col-start-2 row-span-2 row-start-1">

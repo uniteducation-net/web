@@ -301,6 +301,79 @@ test("logging out ends the session, also for a copied cookie", async ({
   expect(await status()).toEqual({ authenticated: false });
 });
 
+test("somebody whose session is from the old site is asked to log in again", async ({
+  page,
+  context,
+}) => {
+  const login = newLogin();
+  await createWorkspace(page, login);
+  await page.goto("/en");
+  await context.clearCookies({ name: "__Host-session" });
+  await context.addCookies([
+    { name: "session", value: "old", domain: "localhost", path: "/" },
+  ]);
+  await page.goto("/workspace");
+  await page.waitForURL("**/workspace/start");
+  await expect(page.getByText("Welcome back!")).toBeVisible();
+  await interactive(page);
+  await checkAccessibility(page);
+
+  await page.getByRole("link", { name: /^Log in/ }).click();
+  await page.waitForURL("**/workspace");
+  // Not the greeting for new teachers, which the start page just showed.
+  await expect(page.getByText("Ask me anything")).toBeVisible();
+  await expect(page.getByText("what should I call you")).toHaveCount(0);
+});
+
+test("a tab that was logged out offers to log in again", async ({
+  page,
+  context,
+}) => {
+  const login = newLogin();
+  await createWorkspace(page, login);
+  const readme = page.getByRole("button", { name: "README", exact: true });
+  await expect(readme).toBeVisible();
+  await expect(page.locator(".ProseMirror")).toBeVisible();
+  await context.clearCookies(); // Signing in is cancelled now.
+
+  const input = page.getByPlaceholder("Ask about your workspace…");
+  await input.fill("are you there");
+  await input.press("Enter");
+  await expect(page.getByText("Your chat is still here.")).toBeVisible();
+
+  const opened = page.waitForEvent("popup");
+  await readme.click();
+  const popup = await opened;
+  await expect(popup.getByText("You stopped at GitHub")).toBeVisible();
+  const noticed = page.waitForResponse("**/api/auth/status");
+  await popup.close();
+  await noticed;
+
+  await github.signInAs(context, login);
+  await page.getByRole("button", { name: "Log in again" }).click();
+  await expect(page.getByText("your private teaching workspace")).toBeVisible();
+  await page.getByRole("link", { name: "Log in again" }).click();
+  await expect(page.getByText("You said: are you there")).toBeVisible();
+
+  // Opening the sidebar must not leave the page: the chat would be lost.
+  await context.clearCookies();
+  const again = page.waitForEvent("popup");
+  await page.getByRole("button", { name: /^Collapse sidebar/ }).click();
+  await page.getByRole("button", { name: /^Expand sidebar/ }).click();
+  await (await again).close();
+  await github.signInAs(context, login);
+  await page.getByRole("link", { name: "Log in again" }).click();
+  await expect(readme).toBeVisible();
+  await expect(page.getByText("You said: are you there")).toBeVisible();
+
+  await context.clearCookies();
+  expect(
+    await page.evaluate(() =>
+      fetch("/api/agent", { method: "POST" }).then((r) => r.text()),
+    ),
+  ).toContain("Open the workspace in a new tab");
+});
+
 test("signing in goes wrong in plain words", async ({ page }) => {
   await page.goto("/api/auth/github");
   await expect(page.getByText("You stopped at GitHub")).toBeVisible();

@@ -46,3 +46,23 @@ export async function refuseUnnamedWorkspace(
     { status: 428 },
   );
 }
+
+/**
+ * The assistant's 401. Those tabs show the answer as it is, in the chat, and
+ * have no button there; a login in another tab counts for them as well.
+ */
+export function refuseLoggedOut(request: Request): Response {
+  if (request.headers.has(WORKSPACE_HEADER)) {
+    return Response.json(
+      {
+        error: "not_authenticated",
+        message: "You've been logged out — please log in again.",
+      },
+      { status: 401 },
+    );
+  }
+  return new Response(
+    "You've been logged out. Open the workspace in a new tab and log in there. Then come back, save this chat and your file here, and reload this page.",
+    { status: 401 },
+  );
+}

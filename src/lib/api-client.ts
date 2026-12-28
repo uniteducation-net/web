@@ -58,12 +58,19 @@ export async function reopenShownWorkspace(): Promise<boolean> {
   return response.ok;
 }
 
+/** A 401: the session has ended. */
+export class LoggedOut extends Error {
+  override message =
+    "You've been logged out. Save what you typed, then reload this page to log in again.";
+}
+
 /** For the chats: they show `error.message`, so an error answer becomes the
  *  sentence the server wrote for people. */
 export const chatFetch: typeof fetch = async (input, init) => {
   const path = input instanceof Request ? input.url : String(input);
   const response = await apiFetch(path, init ?? {});
   if (response.ok) return response;
+  if (response.status === 401) throw new LoggedOut();
   throw new Error(
     (await readError(response)).message ??
       "Something went wrong — please try sending that again.",

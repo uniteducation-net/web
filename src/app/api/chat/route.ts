@@ -81,7 +81,7 @@ export async function POST(req: Request) {
     return refuse(
       413,
       "chat_too_long",
-      "This conversation has grown too long — reload the page to start again, or go to your workspace now.",
+      "This conversation has grown too long — please go to your workspace now.",
     );
   }
 

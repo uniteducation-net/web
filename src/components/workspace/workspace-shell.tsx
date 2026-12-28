@@ -117,7 +117,10 @@ export function WorkspaceShell({ repo, user, className }: WorkspaceShellProps) {
 
       const draft = readOnboardingDraft();
       if (draft) {
-        setInitialAgentMessages([...draft, READY_MESSAGE]);
+        // Only the greeting: they came through the start page to log in.
+        if (draft.some((message) => message.role === "user")) {
+          setInitialAgentMessages([...draft, READY_MESSAGE]);
+        }
         try {
           localStorage.removeItem(ONBOARDING_KEY); // happens once
         } catch {

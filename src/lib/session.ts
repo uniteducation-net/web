@@ -103,6 +103,13 @@ export async function getSession(): Promise<Session | null> {
   return (await registry.isLive(session.sid)) ? session : null;
 }
 
+/** Whether this browser still holds a session that ended, or one from the site
+ *  before the move, which nothing here can read. */
+export async function wasSignedIn(): Promise<boolean> {
+  const jar = await cookies();
+  return jar.has(SESSION_COOKIE) || jar.has("session");
+}
+
 /** Encrypt and store the session cookie. Its end stays where signing in put
  *  it. A session that was ended while this request ran stays ended. Only
  *  callable where cookies can be set (Route Handlers), not while a Server

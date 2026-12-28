@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getSession, isSignInConfigured } from "@/lib/session";
+import { getSession, isSignInConfigured, wasSignedIn } from "@/lib/session";
 import { findExistingWorkspace } from "@/lib/github";
 import { OnboardingScreen } from "./_components/onboarding-screen";
 
@@ -24,6 +24,7 @@ export default async function WorkspaceStartPage() {
     <OnboardingScreen
       authenticated={Boolean(session)}
       user={session?.user}
+      returning={!session && (await wasSignedIn())}
       signInReady={isSignInConfigured()}
     />
   );

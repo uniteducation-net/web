@@ -56,7 +56,7 @@ const LatestUpdates = ({
                   imageClassName="object-contain object-center transition duration-300 group-hover:scale-105"
                 />
               )}
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-3 pb-4">
                 <div className="flex items-center justify-between gap-3">
                   {post.label && <Badge variant="outline">{post.label}</Badge>}
                   <span className="text-xs text-muted-foreground">
@@ -66,7 +66,7 @@ const LatestUpdates = ({
                 <h3 className="text-xl font-medium tracking-tight">
                   {post.title}
                 </h3>
-                <p className="line-clamp-2 pb-4 text-sm text-muted-foreground">
+                <p className="line-clamp-2 text-sm text-muted-foreground">
                   {post.summary}
                 </p>
               </div>

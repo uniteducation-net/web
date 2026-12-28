@@ -10,13 +10,11 @@ import { WorkspaceUnavailable } from "@/components/workspace/workspace-unavailab
 
 export default function WorkspaceError({
   error,
-  reset,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
 }) {
   useEffect(() => {
     console.error("workspace render failed:", error);
   }, [error]);
-  return <WorkspaceUnavailable reset={reset} />;
+  return <WorkspaceUnavailable />;
 }

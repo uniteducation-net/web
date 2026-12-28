@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ExternalLink } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   getResourceDocument,
   isPublishedResource,
@@ -125,6 +126,14 @@ export default async function ResourceDocPage({
       <h1 className="mt-1 font-heading text-title text-secondary">
         {doc.meta.title}
       </h1>
+      {doc.link && (
+        <Button asChild className="mt-4">
+          <a href={doc.link.href} target="_blank" rel="noreferrer">
+            Open on {doc.link.hostname.replace(/^www\./, "")}
+            <ExternalLink className="size-4" />
+          </a>
+        </Button>
+      )}
 
       <article className="prose prose-neutral mt-6 max-w-none font-text dark:prose-invert">
         <MarkdownView content={linked} />

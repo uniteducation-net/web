@@ -23,7 +23,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-export function WorkspaceUnavailable({ reset }: { reset?: () => void }) {
+export function WorkspaceUnavailable() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -48,10 +48,8 @@ export function WorkspaceUnavailable({ reset }: { reset?: () => void }) {
         the time.
       </p>
       <div className="flex items-center gap-2">
-        <Button
-          size="sm"
-          onClick={() => (reset ? reset() : window.location.reload())}
-        >
+        {/* Not the error boundary's reset(): it shows the same answer again. */}
+        <Button size="sm" onClick={() => window.location.reload()}>
           Reload
         </Button>
         <Button

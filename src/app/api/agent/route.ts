@@ -35,7 +35,10 @@ import type { AgentUIMessage } from "@/components/workspace/agent-chat";
 import { readJson } from "@/lib/read-json";
 import { logError } from "@/lib/log";
 import { guardRequest } from "@/lib/request-guard";
-import { refuseUnnamedWorkspace } from "@/lib/unnamed-workspace";
+import {
+  refuseLoggedOut,
+  refuseUnnamedWorkspace,
+} from "@/lib/unnamed-workspace";
 import { reportEmptyAnswer } from "@/lib/empty-answer";
 import { sanitizeUIMessages } from "@/lib/ui-message-guard";
 import { allowanceForLogin } from "@/lib/usage";
@@ -66,9 +69,7 @@ const LIMIT_REACHED =
 
 export async function POST(req: Request) {
   const session = await getSession();
-  if (!session) {
-    return refuse(401, "not_authenticated", "You've been logged out — please log in again.");
-  }
+  if (!session) return refuseLoggedOut(req);
   if (!session.installationId || !session.repo) {
     // The /workspace guard normally prevents this state entirely.
     return refuse(409, "no_workspace", "Your workspace isn't connected — please reload the page.");
