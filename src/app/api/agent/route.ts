@@ -34,6 +34,7 @@ import {
 import type { AgentUIMessage } from "@/components/workspace/agent-chat";
 import { readJson } from "@/lib/read-json";
 import { guardRequest } from "@/lib/request-guard";
+import { refuseUnnamedWorkspace } from "@/lib/unnamed-workspace";
 import { reportEmptyAnswer } from "@/lib/empty-answer";
 import { sanitizeUIMessages } from "@/lib/ui-message-guard";
 import { allowanceForLogin } from "@/lib/usage";
@@ -79,6 +80,9 @@ export async function POST(req: Request) {
     workspace: session.repo,
   });
   if (refused) return refused;
+  const { installationId, repo } = session;
+  const unnamed = await refuseUnnamedWorkspace(req, installationId, repo);
+  if (unnamed) return unnamed;
 
   // Sessions with their own key spend their own money; only the free tier
   // needs our AI and counts against the daily allowance.
@@ -124,7 +128,6 @@ export async function POST(req: Request) {
     return answerWithNote(LIMIT_REACHED);
   }
 
-  const { installationId, repo } = session;
   const onError = (error: unknown) => friendlyProviderError(error, provider);
 
   const stream = createUIMessageStream<AgentUIMessage>({

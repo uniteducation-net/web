@@ -111,5 +111,6 @@ Before the site goes live:
    real keys.
 6. Once the site runs here for good: disconnect the repository in the old
    Vercel project, then remove `vercel.json`. Two weeks after the move, remove
-   the folder `public/149e9513-…` too; its file says what it is for
-   (and take its line out of `tests/e2e/site.spec.ts`).
+   what only serves tabs opened before it: the folder `public/149e9513-…`
+   with its line in `tests/e2e/site.spec.ts`, and
+   `src/lib/unnamed-workspace.ts` with its calls and test.

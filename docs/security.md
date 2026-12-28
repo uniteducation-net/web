@@ -129,6 +129,7 @@ curl -s -w ' %{http_code}\n' -X POST $B -H 'Sec-Fetch-Site: same-origin' -d '{}'
   - Cloudflare's Turnstile test key no longer counts on a real address
   - after signing in again in the small window, the tab keeps the workspace it shows (`reopenShownWorkspace()`), and a save can't land in another one
   - signing out also removes the cookies of the site before the move
+  - a tab opened before the move doesn't name its workspace: its writes are refused when they could be meant for another one (`refuseUnnamedWorkspace()`)
   - the cookie banner asks once more, because another provider would count visits (`CONSENT_VERSION` 2)
 
 ### 2026-12 hardening

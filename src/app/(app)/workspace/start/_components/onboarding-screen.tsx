@@ -467,9 +467,9 @@ export function OnboardingScreen({
               onAborted={() =>
                 setConnectNote("Nothing changed — try again when you're ready.")
               }
-              className="text-muted-foreground"
+              variant="outline"
             >
-              Optional: Log in to save progress
+              Log in to open or save your workspace
             </GitHubConnectButton>) : (
               <p>
                 Signing in isn&apos;t set up yet. You can already try

@@ -27,7 +27,7 @@ test("interview, sign-in in the small window, workspace", async ({
   await expect(page.getByText("village school")).toHaveCount(0); // hidden block
 
   await github.signInAs(context, login);
-  await page.getByRole("link", { name: "Log in to save progress" }).click();
+  await page.getByRole("link", { name: "Log in to open or save your workspace" }).click();
   await expect(page.getByText(`@${login}`)).toBeVisible();
 
   await page.getByRole("button", { name: "Go to workspace" }).click();
@@ -293,7 +293,7 @@ test("logging out ends the session, also for a copied cookie", async ({
   await page.getByRole("button", { name: "Log out" }).click();
   await page.getByRole("button", { name: "Confirm log out" }).click();
   await expect(
-    page.getByRole("link", { name: "Log in to save progress" }),
+    page.getByRole("link", { name: "Log in to open or save your workspace" }),
   ).toBeVisible();
   expect(await sessionCookie(context)).toBeUndefined();
 
@@ -403,4 +403,127 @@ test("saving after signing in again stays in the workspace the tab shows", async
   );
   expect(status).toBe(409);
   expect(await github.readFile(login, "new.md")).toBeNull();
+});
+
+test("a new repo is only written to once GitHub has filled it", async ({
+  page,
+}) => {
+  const login = newLogin();
+  await github.setAccount(login, { copying: 2500 });
+  await createWorkspace(page, login);
+  expect(await github.readFile(login, "00-Profile/profile.md")).not.toBeNull();
+  expect(await github.readFile(login, "README.md")).toContain(
+    "My UnitEd Workspace",
+  );
+});
+
+test("a repo that stays empty isn't touched, and the page says so", async ({
+  page,
+}) => {
+  test.setTimeout(45_000);
+  const login = newLogin();
+  await signIn(page, login);
+  await github.setAccount(login, { copying: 3_600_000 });
+  await page.getByRole("button", { name: "Go to workspace" }).click();
+  await expect(
+    page.getByText("GitHub is still setting up your workspace"),
+  ).toBeVisible({ timeout: 25_000 });
+  expect(await github.readFile(login, "00-Profile/profile.md")).toBeNull();
+});
+
+test("without the template the repo is created with the teacher's own key", async ({
+  page,
+}) => {
+  const login = newLogin();
+  await github.setAccount(login, { copying: "refused" });
+  await createWorkspace(page, login);
+  expect(await github.readFile(login, "00-Profile/profile.md")).not.toBeNull();
+});
+
+test("a template draft lands in a new workspace, also what wasn't saved yet", async ({
+  page,
+}) => {
+  const login = newLogin();
+  await github.signInAs(page.context(), login);
+  await page.goto("/workspace/template");
+  await interactive(page);
+  await page.locator(".ProseMirror").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("My own note");
+  await page.getByRole("link", { name: "Create my workspace" }).click();
+  await page.waitForURL("**/workspace");
+  expect(await github.readFile(login, "01-Start Here/Start Here.md")).toContain(
+    "My own note",
+  );
+});
+
+test("a template draft stays when the teacher already has a workspace", async ({
+  page,
+}) => {
+  const login = newLogin();
+  await createWorkspace(page, login);
+  await page.context().clearCookies({ name: "__Host-session" });
+  await page.goto("/workspace/template");
+  await interactive(page);
+  await page.locator(".ProseMirror").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("My own note");
+  await page.getByRole("link", { name: "Create my workspace" }).click();
+  await expect(page.getByText("You already have a workspace")).toBeVisible();
+  expect(
+    await page.evaluate(() => localStorage.getItem("workspace-template-v1")),
+  ).toContain("My own note");
+  expect(
+    await github.readFile(login, "01-Start Here/Start Here.md"),
+  ).not.toContain("My own note");
+  await page.getByRole("link", { name: "Open it" }).click();
+  await expect(page.getByRole("heading", { name: "Assistant" })).toBeVisible();
+});
+
+test("a tab that doesn't name its workspace only writes where it is sure", async ({
+  page,
+}) => {
+  const login = newLogin();
+  await createWorkspace(page, login);
+  await github.putFile(login, "notes.md", "One");
+  const signInAgain = async () => {
+    await page.context().clearCookies({ name: "__Host-session" });
+    await page.goto("/api/auth/github?next=/workspace/auth-complete");
+    await page.waitForURL("**/workspace/auth-complete");
+  };
+  // Like a tab opened before the move: no X-Workspace.
+  const save = (content: string, version: "newest" | "older") =>
+    page.evaluate(
+      async ([content, version]) => {
+        const url = "/api/workspace/file";
+        const read = await fetch(`${url}?path=notes.md`);
+        const { sha } = (await read.json()) as { sha: string };
+        const answer = await fetch(url, {
+          method: "PUT",
+          body: JSON.stringify({
+            path: "notes.md",
+            content,
+            sha: version === "newest" ? sha : "0".repeat(40),
+          }),
+        });
+        return answer.status;
+      },
+      [content, version],
+    );
+
+  await signInAgain();
+  expect(await save("Two", "newest")).toBe(200);
+  expect(await save("x", "older")).toBe(409);
+
+  await github.addRepo(login, "holiday-photos", "Something else");
+  await signInAgain();
+  expect(await save("Three", "newest")).toBe(200);
+  expect(await save("x", "older")).toBe(428);
+
+  await github.addRepo(login, "Second-Workspace", "My UnitEd Workspace");
+  await signInAgain();
+  expect(await save("x", "newest")).toBe(428);
+  expect(await github.readFile(login, "notes.md")).toBe("Three");
 });

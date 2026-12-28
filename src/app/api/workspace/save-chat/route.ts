@@ -12,7 +12,9 @@ import type { UIMessage } from "ai";
 import { getSession } from "@/lib/session";
 import { GitHubRateLimitError, writeFile } from "@/lib/github";
 import { readJson } from "@/lib/read-json";
+import { keepRunning } from "@/lib/keep-running";
 import { guardRequest } from "@/lib/request-guard";
+import { refuseUnnamedWorkspace } from "@/lib/unnamed-workspace";
 import { sanitizeUIMessages } from "@/lib/ui-message-guard";
 
 /** The visitor's clock ("2026-09-13T14:32"), sent along because the server
@@ -63,7 +65,7 @@ function formatTranscript(messages: UIMessage[], time: string): string {
   return lines.join("\n");
 }
 
-export async function POST(req: Request) {
+export const POST = keepRunning(async (req: Request) => {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -106,6 +108,9 @@ export async function POST(req: Request) {
   }
 
   try {
+    const unnamed = await refuseUnnamedWorkspace(req, installationId, repo);
+    if (unnamed) return unnamed;
+
     // Retry with a fresh suffix on the (practically impossible) collision.
     for (let attempt = 0; attempt < 3; attempt++) {
       const path = `chats/${time.file}-${randomSuffix()}.md`;
@@ -141,4 +146,4 @@ export async function POST(req: Request) {
     logError("save-chat failed", err);
     return NextResponse.json({ error: "save_failed" }, { status: 500 });
   }
-}
+});

@@ -11,6 +11,7 @@ import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GitHubConnectButton } from "@/components/github-connect-button";
+import { cn } from "@/lib/utils";
 
 export interface TemplateBannerError {
   message: string;
@@ -21,6 +22,8 @@ interface TemplateBannerProps {
   authState: "anonymous" | "no-repo" | "has-repo";
   creating: boolean;
   error: TemplateBannerError | null;
+  /** Leaves room for the button that opens the sidebar. */
+  inset: boolean;
   onCreate(): void;
   /** The visitor closed the small GitHub window without connecting. */
   onConnectAborted?(): void;
@@ -30,13 +33,19 @@ export function TemplateBanner({
   authState,
   creating,
   error,
+  inset,
   onCreate,
   onConnectAborted,
 }: TemplateBannerProps) {
   return (
     <div className="shrink-0 border-b border-border bg-muted">
-      <div className="flex items-center justify-between gap-3 px-4 py-2">
-        <p className="min-w-0 truncate text-xs text-muted-foreground">
+      <div
+        className={cn(
+          "flex items-center justify-between gap-3 px-4 py-2",
+          inset && "pl-14",
+        )}
+      >
+        <p className="min-w-0 text-xs text-muted-foreground">
           {authState === "has-repo"
             ? "You already have a workspace — this draft stays in this browser."
             : "This template is a local draft — it lives only in this browser."}

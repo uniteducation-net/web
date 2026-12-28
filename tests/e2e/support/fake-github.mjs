@@ -13,7 +13,7 @@ const PIXEL =
 /** GitHub's contents API leaves larger files empty. */
 const CONTENTS_LIMIT = 1_000_000;
 
-/** login → { id, installed, repos: Map<name, { description, files, head }> } */
+/** login → { id, installed, copying, repos: Map<name, { description, files, head }> } */
 const accounts = new Map();
 const codes = new Map(); // code → login
 const tokens = new Map(); // user token → login
@@ -139,6 +139,12 @@ async function handle(request, response) {
     createRepo(body.login, body.repo, body.description);
     return send(200, {});
   }
+  // copying: how many milliseconds the template's files arrive after the new
+  // repo does, or "refused".
+  if (route("/test/account", "PUT")) {
+    Object.assign(account(body.login), body.set);
+    return send(200, {});
+  }
   if (route("/test/ready")) return send(200, {});
 
   // The resources library
@@ -240,6 +246,22 @@ async function handle(request, response) {
     }));
     return send(200, { total_count: repositories.length, repositories });
   }
+  if (route("/api/repos/united-test/template/generate", "POST")) {
+    const it = account(owner);
+    if (body.owner !== owner || it.copying === "refused") return missing();
+    if (it.repos.has(body.name)) return send(422, { message: "name exists" });
+    const repo = createRepo(owner, body.name, body.description);
+    if (it.copying) {
+      const files = repo.files;
+      commit(repo, new Map());
+      repo.copying = true;
+      setTimeout(() => {
+        commit(repo, files);
+        repo.copying = false;
+      }, it.copying);
+    }
+    return send(201, { name: body.name, owner: { login: owner } });
+  }
   match = /^\/api\/repos\/([^/]+)\/([^/]+)(\/.*)?$/.exec(
     decodeURIComponent(url.pathname),
   );
@@ -249,6 +271,8 @@ async function handle(request, response) {
       : undefined;
   if (!repo) return missing();
   const base = `/api/repos/${owner}/${repo.name}`;
+  if (repo.copying && request.method !== "GET")
+    return send(500, { message: "written to while the template was copied" });
 
   if (route(base)) {
     return send(200, {
@@ -258,6 +282,8 @@ async function handle(request, response) {
     });
   }
   if (route(`${base}/git/trees/[^/]+`)) {
+    if (!repo.files.size)
+      return send(409, { message: "Git Repository is empty." });
     return send(200, {
       sha: repo.head,
       tree: [...repo.files].map(([path, id]) => ({

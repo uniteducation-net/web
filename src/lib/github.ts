@@ -13,7 +13,8 @@
 // Server-only module — never import from client components.
 
 import { describeError } from "./log";
-import { createPrivateKey } from "node:crypto";
+import { createHash, createPrivateKey } from "node:crypto";
+import { waitUntil } from "cloudflare:workers";
 import { App, Octokit, RequestError } from "octokit";
 import {
   getSession,
@@ -188,7 +189,15 @@ function getApp(): App {
 
 /** Octokit authenticated as an app installation (1h token, auto-renewed). */
 export async function getInstallationOctokit(installationId: number) {
-  return getApp().getInstallationOctokit(installationId);
+  const octokit = await getApp().getInstallationOctokit(installationId);
+  // Octokit lets all requests of this Worker wait for the same new token. If
+  // the page that asked for it is left, the token must still arrive, or every
+  // later request for this teacher waits forever. Errors reach the caller
+  // through its own call.
+  waitUntil(
+    Promise.resolve(octokit.auth({ type: "installation" })).catch(() => {}),
+  );
+  return octokit;
 }
 
 /**
@@ -491,15 +500,16 @@ async function stripInstallationFromSession(): Promise<void> {
 /** The current name and the one an earlier version gave. Case-sensitive. */
 const WORKSPACE_NAME_PREFIXES = [WORKSPACE_REPO_NAME, "united-workspace"];
 
-/** Ours by its description. One that still has our name comes first; a teacher
- *  may have renamed it. An archived one can't be written to. Exported for unit
- *  tests. */
+/** Ours by its description. */
+export const isWorkspace = (repo: { description: string | null }): boolean =>
+  repo.description === WORKSPACE_DESCRIPTION;
+
+/** One that still has our name comes first; a teacher may have renamed it. An
+ *  archived one can't be written to. Exported for unit tests. */
 export function pickWorkspace<
   T extends { name: string; description: string | null; archived: boolean },
 >(repos: T[]): T | undefined {
-  const ours = repos.filter(
-    (r) => r.description === WORKSPACE_DESCRIPTION && !r.archived,
-  );
+  const ours = repos.filter((r) => isWorkspace(r) && !r.archived);
   return (
     ours.find((r) =>
       WORKSPACE_NAME_PREFIXES.some((prefix) => r.name.startsWith(prefix)),
@@ -550,7 +560,11 @@ export async function findExistingWorkspace(
       await listAccessibleRepos(session.installationId),
     );
     if (!match) return null;
-    const repo: SessionRepo = { owner: match.owner, name: match.name };
+    const repo: SessionRepo = {
+      owner: match.owner,
+      name: match.name,
+      found: true,
+    };
 
     // Persist the rediscovered binding. Re-read first so a concurrent token
     // rotation is never resurrected; swallow failures — during Server
@@ -599,6 +613,39 @@ export async function getTree(
     )
     .map((entry) => ({ path: entry.path, sha: entry.sha }))
     .sort((a, b) => a.path.localeCompare(b.path));
+}
+
+// When to look again for the first commit: about 15 seconds in all.
+const FIRST_COMMIT_WAITS_MS = [1000, 1000, 2000, 2000, 3000, 3000, 3000];
+
+/**
+ * getTree for a repo that may have been created a moment ago: GitHub answers
+ * before it has copied the template, and says "empty" (409) until then. Null
+ * when it is still empty after about 15 seconds.
+ */
+export async function getFirstTree(
+  installationId: number,
+  owner: string,
+  repo: string,
+): Promise<{ path: string; sha: string }[] | null> {
+  for (const wait of [...FIRST_COMMIT_WAITS_MS, null]) {
+    try {
+      return await getTree(installationId, owner, repo);
+    } catch (err) {
+      if (!isRequestError(err, 409)) throw err;
+      if (wait !== null) await new Promise((next) => setTimeout(next, wait));
+    }
+  }
+  return null;
+}
+
+/** The sha git gives this text: the same as in getTree means the same file. */
+export function blobSha(content: string): string {
+  const bytes = Buffer.from(content, "utf8");
+  return createHash("sha1")
+    .update(`blob ${bytes.length}\0`)
+    .update(bytes)
+    .digest("hex");
 }
 
 /** A file the workspace can't show or edit: too large, or not text. Opening

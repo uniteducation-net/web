@@ -16,7 +16,9 @@ import {
 } from "@/lib/github";
 import { isValidPath } from "@/lib/workspace-paths";
 import { readJson } from "@/lib/read-json";
+import { keepRunning } from "@/lib/keep-running";
 import { guardRequest, refuseOtherWorkspace } from "@/lib/request-guard";
+import { refuseUnnamedWorkspace } from "@/lib/unnamed-workspace";
 
 /** The largest file the editor opens is 5 MB; JSON escaping adds to that. */
 const MAX_BODY_BYTES = 12_000_000;
@@ -77,7 +79,7 @@ export async function GET(request: NextRequest) {
 // `sha` from its last GET; a mismatch means someone (usually the agent)
 // changed the file since, and the client must re-read before overwriting.
 // Plan: docs/plans/icm-workspace-plan/11-agent-panel.md
-export async function PUT(request: NextRequest) {
+export const PUT = keepRunning(async (request: NextRequest) => {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
@@ -122,6 +124,12 @@ export async function PUT(request: NextRequest) {
   }
 
   try {
+    const unnamed = await refuseUnnamedWorkspace(request, installationId, repo, {
+      path,
+      sha: body.sha,
+    });
+    if (unnamed) return unnamed;
+
     const result = await writeFile(
       installationId,
       repo.owner,
@@ -161,4 +169,4 @@ export async function PUT(request: NextRequest) {
     logError("workspace file write failed", err);
     return NextResponse.json({ error: "write_failed" }, { status: 500 });
   }
-}
+});

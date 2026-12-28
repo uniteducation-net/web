@@ -113,6 +113,8 @@ export function TemplateShell({ authState, className }: TemplateShellProps) {
   const [createError, setCreateError] = useState<TemplateBannerError | null>(
     null,
   );
+  // Creating found the workspace this teacher already has.
+  const [workspaceExists, setWorkspaceExists] = useState(false);
   // Staged progress for the full-screen overlay (CreateProgress): which
   // phase of the connect → create → seed → open chain is running.
   const [createStage, setCreateStage] = useState<CreateStage | null>(null);
@@ -315,6 +317,8 @@ export function TemplateShell({ authState, className }: TemplateShellProps) {
   // never navigates away.
   const createWorkspace = async () => {
     if (creating) return;
+    // What is typed but not saved yet belongs to the draft too.
+    if (editorRef.current?.isDirty()) await editorRef.current.save();
     setCreating(true);
     setCreateError(null);
     setCreateStage("creating");
@@ -342,6 +346,14 @@ export function TemplateShell({ authState, className }: TemplateShellProps) {
           setCreateStage("opening");
           // eslint-disable-next-line @next/next/no-location-assign-relative-destination
           window.location.href = "/workspace";
+          return;
+        }
+
+        // Not saved there, so the draft stays; the banner says it and links
+        // to the workspace.
+        if (data.error === "workspace_exists") {
+          setWorkspaceExists(true);
+          router.refresh();
           return;
         }
 
@@ -454,9 +466,10 @@ export function TemplateShell({ authState, className }: TemplateShellProps) {
             </Tooltip>
           )}
           <TemplateBanner
-            authState={authState}
+            authState={workspaceExists ? "has-repo" : authState}
             creating={creating}
             error={createError}
+            inset={hydrated && !sidebarOpen}
             onCreate={() => void createWorkspace()}
             onConnectAborted={() =>
               setCreateError({

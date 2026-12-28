@@ -20,6 +20,7 @@ const values = {
   GITHUB_APP_PRIVATE_KEY: Buffer.from(privateKey).toString("base64"),
   GITHUB_CLIENT_ID: "test-client",
   GITHUB_CLIENT_SECRET: "test-secret",
+  GITHUB_WORKSPACE_TEMPLATE: "united-test/template",
 };
 writeFileSync(
   ".dev.vars.e2e",

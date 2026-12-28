@@ -51,6 +51,8 @@ export type SessionUser = {
 export type SessionRepo = {
   owner: string;
   name: string;
+  /** Found after signing in, not chosen or created by the teacher. */
+  found?: true;
 };
 
 /** BYOK providers supported in Settings (12 step 2); factories land in 13. */

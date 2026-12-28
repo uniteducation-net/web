@@ -17,12 +17,13 @@ import {
   GitHubRateLimitError,
   GitHubReauthorizationError,
   WORKSPACE_REPO_NAME,
+  blobSha,
   checkInstallationCoverage,
   commitMany,
   createWorkspaceRepo,
   findExistingWorkspace,
   getAppPermissions,
-  getTree,
+  getFirstTree,
   isInstallationGoneError,
   writeFile,
 } from "@/lib/github";
@@ -47,6 +48,7 @@ import {
 import { getIcmReference } from "@/lib/resources-graph";
 import { allowanceForLogin, withinAllowance } from "@/lib/usage";
 import { readJson } from "@/lib/read-json";
+import { keepRunning } from "@/lib/keep-running";
 import { guardRequest } from "@/lib/request-guard";
 
 const PROFILE_COMMIT_MESSAGE = "Add teacher profile from onboarding";
@@ -107,7 +109,7 @@ function splitTemplateFiles(files: { path: string; content: string }[]) {
   };
 }
 
-export async function POST(req: Request) {
+export const POST = keepRunning(async (req: Request) => {
   // 1. Session — the teacher's GitHub account is the user store.
   const session = await getSession();
   if (!session) {
@@ -179,22 +181,25 @@ export async function POST(req: Request) {
       );
     }
 
-    // 6. Seed state: which of the two stages already landed. Edge: a repo
-    // created outside our flow can be completely empty (no HEAD) — the
-    // git-trees API 409s. Treat that as fully unseeded; the first file is
-    // then written with writeFile, which works with no HEAD and creates the
-    // initial commit that commitMany needs.
-    let treePaths: string[];
-    let needsInitialCommit = false;
-    try {
-      const tree = await getTree(installationId, target.owner, target.name);
-      treePaths = tree.map((entry) => entry.path);
-    } catch (err) {
-      if (!(err instanceof RequestError && err.status === 409)) throw err;
-      treePaths = [];
-      needsInitialCommit = true;
+    // 6. Seed state: which of the stages already landed. A repo created just
+    // now gets its first commit from GitHub, sometimes seconds later; writing
+    // before that would collide with it. Edge: a repo created outside our flow
+    // can stay completely empty (no HEAD). Treat that as fully unseeded; the
+    // first file is then written with writeFile, which works with no HEAD and
+    // creates the initial commit that commitMany needs.
+    const tree = await getFirstTree(installationId, target.owner, target.name);
+    if (!tree && !existing) {
+      return NextResponse.json(
+        {
+          error: "workspace_not_ready",
+          message:
+            "GitHub is still setting up your workspace — please wait a moment, then press the button again.",
+        },
+        { status: 503 },
+      );
     }
-    const seed = detectSeedState(treePaths);
+    const needsInitialCommit = !tree;
+    const seed = detectSeedState((tree ?? []).map((entry) => entry.path));
 
     // 7. 00-Profile/ — deterministic, committed BEFORE any network/LLM work
     // so a later failure still leaves resumable state. Template carry-over
@@ -319,7 +324,27 @@ export async function POST(req: Request) {
       }
     }
 
-    // 10. Done — client redirects to the workspace.
+    // 10. What was there before stays as it is. If the draft says something
+    // else, it isn't saved: an error answer makes the page keep it, also in
+    // tabs opened before the move.
+    const shas = new Map(tree?.map((entry) => [entry.path, entry.sha]));
+    const leftOut = [
+      ...(seed.hasProfile ? (provided?.profile ?? []) : []),
+      ...(seed.hasStartHere ? (provided?.startHere ?? []) : []),
+      ...(seed.hasStep1 ? (provided?.steps ?? []) : []),
+    ].some((file) => shas.get(file.path) !== blobSha(file.content));
+    if (leftOut) {
+      return NextResponse.json(
+        {
+          error: "workspace_exists",
+          message:
+            "You already have a workspace, so this draft wasn't added to it. The draft is still in this browser.",
+        },
+        { status: 409 },
+      );
+    }
+
+    // 11. Done — client redirects to the workspace.
     return NextResponse.json({
       owner: target.owner,
       repo: target.name,
@@ -380,4 +405,4 @@ export async function POST(req: Request) {
       { status: 500 },
     );
   }
-}
+});
