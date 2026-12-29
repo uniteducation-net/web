@@ -65,6 +65,7 @@ Route handlers get no built-in Origin check (only Server Actions do), and JSON c
 - **In-memory caches** (module-level `Map`s). Avoid them for anything people change: another instance of the Worker doesn't see the change. Bound the rest with a TTL and, if callers can choose the keys, a maximum key count.
 - **Durable Objects.** Reach them through `euObject()`, name them with `pseudonym()` so no login or address is stored, and let them empty themselves.
 - **Outbound fetches.** Always set a timeout (`AbortSignal.timeout()`), and cap the bytes read from untrusted bodies.
+- **Draft mode or protected previews.** Don't use them while the finished build is a public artifact: the framework writes the secret for draft mode into it.
 - **Secrets.** They are set on the Worker, never in `cloudflare.config.ts` or any other file here. Never log them. Own AI keys live only in the session cookie, and the UI shows only their last 4 characters.
 
 ## Dependencies
@@ -111,7 +112,7 @@ curl -s -w ' %{http_code}\n' -X POST $B -H 'Sec-Fetch-Site: same-origin' -d '{}'
 
 ## Open follow-ups
 
-- [ ] **AI spending limit.** The allowance is per person, so many visitors together have no common ceiling. Set a spending limit and an alert on the AI Gateway.
+- [ ] **AI spending limit.** The allowance is per person, so many visitors together have no common ceiling. Set a spending limit and an alert on the AI Gateway (`docs/handover.md`, "For whoever manages the accounts").
 - [ ] **Zero data retention.** Models on Workers AI don't keep requests. Before switching `AI_MODEL` to a model from another provider, turn on zero data retention at the AI Gateway itself (the app can't ask for it per request) and update the privacy policy.
 - [ ] **Settings from two tabs at once.** Repo choice and own keys live in the session cookie, and the last answer wins. Removing a key while another tab is still creating a workspace can bring the key back. Moving these fields into `SessionRegistry` would settle it.
 
@@ -122,7 +123,7 @@ curl -s -w ' %{http_code}\n' -X POST $B -H 'Sec-Fetch-Site: same-origin' -d '{}'
 - Vercel BotID, AI Gateway and Analytics, ImageKit and undici were replaced by Turnstile with rate limits, Cloudflare's AI Gateway, Web Analytics, static files and plain `fetch`.
 - Sessions can be ended on the server and end after 30 days; cookies are `__Host-`; the AI allowance is counted on the server; scripts need a nonce; the ICM reference is pinned.
 - An independent review of the workspace led to the workspace check per tab, the version check for the assistant, `logError()` and booking every agent step.
-- Checked on 2026-12-23, on the built Worker: types, lint, unit tests, browser tests (every public page in both languages, WCAG 2.2 AA as far as a program can check it, sign-in, workspace, assistant, sessions), the search of the build output and the dependency audit. On the beta, with the real model: the onboarding interview in German and English. Not checked yet, because it needs the real keys: sign-in with the real GitHub App and the workspace assistant with the real model.
+- Checked on 2026-12-23, on the built Worker: types, lint, unit tests, browser tests (every public page in both languages, WCAG 2.2 AA as far as a program can check it, sign-in, workspace, assistant, sessions), the search of the build output and the dependency audit. On the beta, with the real model: the onboarding interview in German and English.
 - 2026-12-28, before the move of the domain:
   - the newsletter sign-up is gone, and with it Acumbamail and the route `/api/newsletter`
   - http requests to the real address go to https even if the zone doesn't do it
@@ -131,6 +132,8 @@ curl -s -w ' %{http_code}\n' -X POST $B -H 'Sec-Fetch-Site: same-origin' -d '{}'
   - signing out also removes the cookies of the site before the move
   - a tab opened before the move doesn't name its workspace: its writes are refused when they could be meant for another one (`refuseUnnamedWorkspace()`)
   - the cookie banner asks once more, because another provider would count visits (`CONSENT_VERSION` 2)
+- 2026-12-28, 17:15 UTC: uniteducation.net runs on the Worker. Later that day: people whose session ended are asked to log in again instead of losing their chat, also in tabs of the old site (`refuseLoggedOut()`).
+- 2026-12-29: signing in with the real GitHub App works. Not tried yet with the real services: creating a workspace with a new account, the workspace assistant and the human check.
 
 ### 2026-12 hardening
 

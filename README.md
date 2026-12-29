@@ -75,6 +75,8 @@ first time, run `pnpm exec playwright install chromium`.
 ## Docs
 
 - `AGENTS.md`: rules for code changes. Read it before editing.
+- `docs/handover.md`: open points, publishing, the Cloudflare settings no file
+  shows, and the traps. Start here when you take over.
 - `SECURITY.md`: how to report a vulnerability (public policy).
 - `docs/security.md`: how the app is protected, the guard for each concern,
   the checklist for new code, dependency policy and open follow-ups.
@@ -86,7 +88,7 @@ first time, run `pnpm exec playwright install chromium`.
 
 GitHub Actions checks every push and builds it without any key. The finished
 Worker of a commit is the artifact `worker-output` of its run. That artifact
-gets published, so what runs is what was tested.
+gets published, and only from a run in which every check passed.
 
 `cloudflare.config.ts` holds everything that is public. The values in
 `.env.example` are set on the Worker as **secrets**, including the ones that
@@ -98,19 +100,5 @@ The moment the site runs under another address than uniteducation.net it tells
 search engines not to index it. To allow signing in there, add the address to
 `ALLOWED_HOSTS`.
 
-Before the site goes live:
-
-1. Publish to the Worker `united-web`, which `cloudflare.config.ts` names
-   together with its R2 bucket and AI Gateway, and connect the domain.
-2. Set the secrets, with the callback and setup addresses of the GitHub App on
-   the final domain.
-3. Set a spending limit on the AI Gateway.
-4. Check that the date of the privacy policy and the terms is the day they
-   take effect (`lastUpdated` in `src/content/terms/`).
-5. Sign in, create a workspace and ask the assistant something, once with the
-   real keys.
-6. Once the site runs here for good: disconnect the repository in the old
-   Vercel project, then remove `vercel.json`. Two weeks after the move, remove
-   what only serves tabs opened before it: the folder `public/149e9513-…`
-   with its line in `tests/e2e/site.spec.ts`, and
-   `src/lib/unnamed-workspace.ts` with its calls and test.
+How to publish by hand, the way back, what automatic publishing needs and
+everything that is still open: `docs/handover.md`.

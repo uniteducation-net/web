@@ -30,7 +30,11 @@ export function mediaSource(src: string): MediaSource {
 /** Site path of the JPEG used in social previews (not every app reads WebP). */
 export const sharePhoto = (src: string): string => `${mediaBase(src)}-share.jpg`;
 
-/** The card shown when a page without its own picture is shared. */
+/**
+ * The card shown when a page without its own picture is shared. Three fixed
+ * files, 1200 x 630, so another slogan or logo needs new ones; the code that
+ * once drew them is in commit 31737a0 (opengraph-image.tsx).
+ */
 export const shareImage = (name: "en" | "de" | "resources") => ({
   url: `/media/share/${name}.png`,
   width: 1200,

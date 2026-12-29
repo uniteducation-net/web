@@ -8,10 +8,10 @@ grateful to everyone who helps keep teachers and their data safe.
 
 ## Supported versions
 
-There are no versioned releases. The live site is deployed from the `main`
-branch, so only the current `main` and the live site at uniteducation.net
-are supported. Please check that an issue still reproduces there before
-reporting it.
+There are no versioned releases. Only the version running at
+uniteducation.net is supported; a commit in this repository goes live when we
+publish it, not with the push. Please check that an issue still reproduces on
+the live site before reporting it.
 
 ## Reporting a vulnerability
 

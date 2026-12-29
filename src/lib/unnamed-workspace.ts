@@ -1,7 +1,7 @@
 // Tabs opened before the move to Cloudflare don't say which workspace they
 // show, and signing in again or another tab may have picked another one. Can go
-// together with the folder public/149e9513-… (README, "Before the site goes
-// live").
+// together with the folder public/149e9513-… (docs/handover.md, "For the next
+// developer").
 
 // Server-only module — never import from client components.
 
