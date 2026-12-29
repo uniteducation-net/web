@@ -17,7 +17,9 @@ export default defineConfig({
     name: "united-web",
     entrypoint,
     compatibilityDate: "2026-12-17",
-    workersDev: true,
+    // The site is reached through its domain only, which is connected in the
+    // dashboard (docs/handover.md). A deploy applies this value every time.
+    workersDev: false,
     previewUrls: false,
     assets: {
       htmlHandling: "none",
@@ -32,8 +34,9 @@ export default defineConfig({
       // The finished snapshot of the resources library.
       RESOURCES: bindings.r2({ name: "united-web", jurisdiction: "eu" }),
 
-      // The free assistant. The model names are the only place to change it:
-      // "@cf/…" runs on Workers AI, "author/model" comes from the catalog.
+      // The free assistant: "@cf/…" runs on Workers AI, "author/model" comes
+      // from the catalog. The privacy policy names the model, so another one
+      // means more than this line: docs/handover.md, "Good to know".
       AI: bindings.ai(),
       AI_GATEWAY_ID: bindings.text("united-web"),
       AI_MODEL: bindings.text("@cf/google/gemma-4-26b-a4b-it"),
