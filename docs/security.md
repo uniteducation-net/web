@@ -112,7 +112,6 @@ curl -s -w ' %{http_code}\n' -X POST $B -H 'Sec-Fetch-Site: same-origin' -d '{}'
 
 ## Open follow-ups
 
-- [ ] **AI spending limit.** The allowance is per person, so many visitors together have no common ceiling. Set a spending limit and an alert on the AI Gateway (`docs/handover.md`, "For whoever manages the accounts").
 - [ ] **Zero data retention.** Models on Workers AI don't keep requests. Before switching `AI_MODEL` to a model from another provider, turn on zero data retention at the AI Gateway itself (the app can't ask for it per request) and update the privacy policy.
 - [ ] **Settings from two tabs at once.** Repo choice and own keys live in the session cookie, and the last answer wins. Removing a key while another tab is still creating a workspace can bring the key back. Moving these fields into `SessionRegistry` would settle it.
 
@@ -133,7 +132,7 @@ curl -s -w ' %{http_code}\n' -X POST $B -H 'Sec-Fetch-Site: same-origin' -d '{}'
   - a tab opened before the move doesn't name its workspace: its writes are refused when they could be meant for another one (`refuseUnnamedWorkspace()`)
   - the cookie banner asks once more, because another provider would count visits (`CONSENT_VERSION` 2)
 - 2026-12-28, 17:15 UTC: uniteducation.net runs on the Worker. Later that day: people whose session ended are asked to log in again instead of losing their chat, also in tabs of the old site (`refuseLoggedOut()`).
-- 2026-12-29: signing in with the real GitHub App works. Not tried yet with the real services: creating a workspace with a new account, the workspace assistant and the human check.
+- 2026-12-29: a spending limit on the AI Gateway covers all visitors together (the allowance in the code counts per person). Signing in with the real GitHub App works. Not tried yet with the real services: creating a workspace with a new account, the workspace assistant and the human check.
 
 ### 2026-12 hardening
 

@@ -36,7 +36,6 @@ Only the association knows these facts. Never fill a gap by guessing.
 | What | Why |
 | --- | --- |
 | Try the way of a new teacher once on the live site, logged out and with a GitHub account that has no workspace: the interview, "Go to workspace", "Create my workspace", sign in, save a file, ask the assistant something | So far only signing in was tried with the real services. This also tries the human check and the real model |
-| A spending limit on the AI Gateway, covering all visitors and models, and a look at its request limit | The free allowance counts per person, not for everybody together. At either limit people read "The assistant is busy". Cloudflare calls these limits Policies now: once there is one, requests that match none are refused |
 | Make the six CI checks (typecheck, lint, test, audit, browser, build) required checks for `main` | GitHub then refuses a commit that hasn't passed them. Needed before anything publishes from `main` by itself |
 | Check the repository's security settings (Dependabot alerts, secret scanning) and name one person for the monthly look (`docs/security.md`, "Dependencies") | Some advisories never reach `pnpm audit`, and CI only runs when somebody pushes |
 | Close what the site no longer uses, in this order: disconnect the repository in the old Vercel project, close that project, review the keys and callback addresses of the GitHub App, and the old image service last | The old project loads its pictures from there. The copies in `public/media/` are at most 1600 pixels wide; only one original is larger, `team/Fini/fini.jpg` |
@@ -93,9 +92,7 @@ Nothing is published by a push. The steps by hand, for a green run of CI:
    in Cloudflare. `cf` sends the settings after the code, so a run that ends
    with an error can still have published. Then change the line "Live" above.
 
-These commands come from the documentation of `cf`. The versions up to `a29102b`
-were uploaded in another way, so read "What a deploy does to the Worker" below
-before the first one.
+Read "What a deploy does to the Worker" below before your first one.
 
 **Choose a quiet time.** New pages name script files that some servers don't
 have yet. We once saw this for about 45 seconds: some visitors got "This page
@@ -163,6 +160,12 @@ GitHub, and its log is public, including what `cf` prints about the Worker.
 - **HSTS** covers all subdomains for a year (`src/lib/security-headers.ts`), so
   each of them has to answer over https. Don't make it longer or add `preload`
   without checking them all.
+- **AI spending limit.** The AI Gateway `united-web` has one policy with a monthly
+  ceiling for all visitors and models together, and it warns before the ceiling
+  is reached. Keep it when you add another: once a gateway has policies, it
+  refuses requests that match none of them. The gateway also limits the requests
+  a minute for everybody together. At either limit people read "The assistant is
+  busy".
 - **Privacy policy.** It promises that the AI Gateway logs nothing and that
   server logs are gone after seven days at the latest. Change the policy before
   you turn on gateway logging, Logpush or longer storage.
